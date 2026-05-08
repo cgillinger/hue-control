@@ -1,0 +1,23 @@
+require('dotenv').config();
+
+const express = require('express');
+const helmet = require('helmet');
+const cors = require('cors');
+const cookieParser = require('cookie-parser');
+
+const authRoutes = require('./src/routes/auth');
+require('./src/db');
+
+const app = express();
+
+app.use(helmet());
+app.use(cors());
+app.use(cookieParser());
+app.use(express.json());
+
+app.use('/api/auth', authRoutes);
+
+const PORT = process.env.PORT || 3080;
+app.listen(PORT, () => {
+  console.log(`Server listening on port ${PORT}`);
+});
