@@ -73,8 +73,8 @@ function userCard(u, rooms, onChange) {
 }
 
 export function usersView() {
-  const list = el('div', { class: 'stack' });
-  const newBtn = el('button', { class: 'btn btn-primary', text: '+ Ny användare' });
+  const list = el('div', { class: 'card-grid' });
+  const newBtn = el('button', { class: 'btn btn-primary btn-inline', text: '+ Ny användare' });
   const root = el('div', { class: 'stack' }, [
     el('div', {}, [el('div', { class: 'eyebrow', text: 'Hushållet' }), el('h1', { text: 'Rum & barn' })]),
     newBtn,

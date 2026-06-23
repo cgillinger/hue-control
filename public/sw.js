@@ -1,6 +1,6 @@
 // Service worker: cache the app shell so the PWA opens instantly and works
 // offline on the LAN. API calls always go to the network (never cached).
-const CACHE = 'hue-shell-v2';
+const CACHE = 'hue-shell-v3';
 const SHELL = [
   '/', '/index.html',
   '/css/base.css', '/css/glow.css', '/css/fonts.css',
@@ -26,19 +26,17 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.pathname.startsWith('/api')) return; // network owns the API
 
-  // Cache-first for shell + assets (incl. fonts), falling back to the app shell.
+  // Network-first: always fresh when the server is reachable (so updates land
+  // immediately), with the cache as an offline fallback.
   e.respondWith(
-    caches.match(e.request).then((hit) => {
-      if (hit) return hit;
-      return fetch(e.request)
-        .then((resp) => {
-          if (resp.ok) {
-            const copy = resp.clone();
-            caches.open(CACHE).then((c) => c.put(e.request, copy));
-          }
-          return resp;
-        })
-        .catch(() => caches.match('/index.html'));
-    })
+    fetch(e.request)
+      .then((resp) => {
+        if (resp.ok) {
+          const copy = resp.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
+        }
+        return resp;
+      })
+      .catch(() => caches.match(e.request).then((hit) => hit || caches.match('/index.html')))
   );
 });

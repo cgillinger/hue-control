@@ -40,7 +40,6 @@ function lightCard(light) {
     power,
   ]));
 
-  // Brightness (only for dimmable lights)
   if (typeof light.brightness === 'number') {
     const slider = el('input', {
       type: 'range', min: '1', max: '100', value: String(Math.round(light.brightness)),
@@ -53,26 +52,20 @@ function lightCard(light) {
     card.append(slider);
   }
 
-  // Effect pads (only the effects this lamp actually supports)
   const effects = (light.effects || []).filter((e) => EFFECT_META[e]);
   if (effects.length > 1) {
     const grid = el('div', { class: 'pads' });
     for (const eff of effects) {
       const m = EFFECT_META[eff];
-      const pad = el('button', {
-        class: 'pad', style: `--pad: ${m.c}`, 'aria-label': m.label,
-      }, [
+      const pad = el('button', { class: 'pad', style: `--pad: ${m.c}`, 'aria-label': m.label }, [
         el('span', { class: 'pad-ic', text: m.icon }),
         el('span', { class: 'pad-lbl', text: m.label }),
       ]);
       pad.addEventListener('click', async () => {
         grid.querySelectorAll('.pad').forEach((p) => p.classList.remove('on'));
         pad.classList.add('on');
-        try {
-          await api.setLight(light.id, { on: true, effect: eff });
-        } catch (e) {
-          toast(e.message, true);
-        }
+        try { await api.setLight(light.id, { on: true, effect: eff }); }
+        catch (e) { toast(e.message, true); }
       });
       grid.append(pad);
     }
@@ -83,52 +76,76 @@ function lightCard(light) {
 }
 
 export function effectsView() {
-  const chips = el('div', { class: 'chips' });
-  const body = el('div', { class: 'stack' });
+  const grid = el('div', { class: 'card-grid' });
+  const detail = el('div', { class: 'stack' });
   const root = el('div', { class: 'stack' }, [
     el('div', {}, [
       el('div', { class: 'eyebrow', text: 'Lek med ljuset' }),
-      el('h1', { text: 'Effekter' }),
+      el('h1', { text: 'Ljuset hemma' }),
     ]),
-    chips,
-    body,
+    grid,
+    detail,
   ]);
 
-  async function loadRoom(roomId) {
-    body.replaceChildren(el('div', { class: 'center-screen', style: 'min-height:200px' },
-      el('div', { class: 'spinner' })));
+  let openId = null;
+
+  async function openRoom(room, card) {
+    openId = room.id;
+    grid.querySelectorAll('.room-card').forEach((c) => c.classList.toggle('active', c === card));
+    detail.replaceChildren(
+      el('div', { class: 'subhead' }, [el('h2', { text: room.name || 'Rum' }), el('span', { class: 'eyebrow', text: 'Lampor' })]),
+      el('div', { class: 'center-screen', style: 'min-height:120px' }, el('div', { class: 'spinner' }))
+    );
+    detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
     try {
-      const lights = await api.roomLights(roomId);
-      if (!lights.length) {
-        body.replaceChildren(el('div', { class: 'card dim', text: 'Inga styrbara lampor i rummet än.' }));
-        return;
-      }
-      body.replaceChildren(...lights.map(lightCard));
+      const lights = await api.roomLights(room.id);
+      const body = lights.length
+        ? el('div', { class: 'card-grid' }, lights.map(lightCard))
+        : el('div', { class: 'card dim', text: 'Inga styrbara lampor i rummet.' });
+      detail.replaceChildren(
+        el('div', { class: 'subhead' }, [el('h2', { text: room.name || 'Rum' }), el('span', { class: 'eyebrow', text: `${lights.length} lampor` })]),
+        body
+      );
     } catch (e) {
-      body.replaceChildren(el('div', { class: 'card', text: e.message }));
+      detail.replaceChildren(el('div', { class: 'card', text: e.message }));
     }
   }
 
+  function roomCard(room) {
+    const card = el('div', { class: 'card room-card stack' });
+    const on = el('button', { class: 'btn btn-sm btn-primary', text: 'Tänd' });
+    const off = el('button', { class: 'btn btn-sm', text: 'Släck' });
+    const quick = (state, btn) => async (e) => {
+      e.stopPropagation();
+      btn.disabled = true;
+      try { await api.setRoom(room.id, state); }
+      catch (err) { toast(err.message, true); }
+      finally { btn.disabled = false; }
+    };
+    on.addEventListener('click', quick({ on: true }, on));
+    off.addEventListener('click', quick({ on: false }, off));
+
+    card.append(
+      el('h3', { text: room.name || 'Rum' }),
+      el('div', { class: 'room-meta dim', text: 'Tryck för effekter & ljus' }),
+      el('div', { class: 'room-actions' }, [on, off])
+    );
+    card.addEventListener('click', () => openRoom(room, card));
+    if (room.id === openId) card.classList.add('active');
+    return card;
+  }
+
   (async () => {
+    grid.replaceChildren(el('div', { class: 'center-screen', style: 'min-height:140px' }, el('div', { class: 'spinner' })));
     try {
-      const rooms = await api.rooms();
+      const rooms = (await api.rooms()).filter((r) => r.groupedLightId);
       if (!rooms.length) {
-        chips.replaceChildren();
-        body.replaceChildren(el('div', { class: 'card dim', text: 'Du har inga rum kopplade till dig än.' }));
+        grid.replaceChildren(el('div', { class: 'card dim', text: 'Du har inga rum med styrbara lampor än.' }));
         return;
       }
-      rooms.forEach((room, i) => {
-        const chip = el('button', { class: 'chip' + (i === 0 ? ' on' : ''), text: room.name || 'Rum' });
-        chip.addEventListener('click', () => {
-          chips.querySelectorAll('.chip').forEach((c) => c.classList.remove('on'));
-          chip.classList.add('on');
-          loadRoom(room.id);
-        });
-        chips.append(chip);
-      });
-      loadRoom(rooms[0].id);
+      grid.replaceChildren(...rooms.map(roomCard));
     } catch (e) {
-      body.replaceChildren(el('div', { class: 'card', text: e.message }));
+      grid.replaceChildren(el('div', { class: 'card', text: e.message }));
     }
   })();
 

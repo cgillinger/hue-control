@@ -146,8 +146,8 @@ function scheduleCard(s, roomName, onChange) {
 }
 
 export function schedulesView() {
-  const list = el('div', { class: 'stack' });
-  const newBtn = el('button', { class: 'btn btn-primary', text: '+ Nytt schema' });
+  const list = el('div', { class: 'card-grid' });
+  const newBtn = el('button', { class: 'btn btn-primary btn-inline', text: '+ Nytt schema' });
   const root = el('div', { class: 'stack' }, [
     el('div', { class: 'row between' }, [
       el('div', {}, [el('div', { class: 'eyebrow', text: 'Väckningar & rutiner' }), el('h1', { text: 'Scheman' })]),
