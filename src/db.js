@@ -29,6 +29,17 @@ db.exec(`
     PRIMARY KEY (user_id, hue_room_id),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+
+  -- Single paired Hue bridge (id is pinned to 1). bridgeid is stable across IP
+  -- changes; ip is refreshed automatically via re-discovery when it moves.
+  CREATE TABLE IF NOT EXISTS bridge (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    bridgeid TEXT NOT NULL,
+    ip TEXT NOT NULL,
+    app_key TEXT,
+    client_key TEXT,
+    last_seen TEXT
+  );
 `);
 
 const existingAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();

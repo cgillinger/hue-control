@@ -1,0 +1,120 @@
+const db = require('../db');
+const client = require('./client');
+const { discover } = require('./discovery');
+
+// High-level bridge manager: persistence, IP-change resilience, and CLIP v2 calls.
+
+function getStored() {
+  return db.prepare('SELECT * FROM bridge WHERE id = 1').get();
+}
+
+function saveBridge({ bridgeid, ip, appKey, clientKey }) {
+  db.prepare(
+    `INSERT INTO bridge (id, bridgeid, ip, app_key, client_key, last_seen)
+     VALUES (1, ?, ?, ?, ?, datetime('now'))
+     ON CONFLICT(id) DO UPDATE SET
+       bridgeid   = excluded.bridgeid,
+       ip         = excluded.ip,
+       app_key    = COALESCE(excluded.app_key, bridge.app_key),
+       client_key = COALESCE(excluded.client_key, bridge.client_key),
+       last_seen  = datetime('now')`
+  ).run(bridgeid.toLowerCase(), ip, appKey ?? null, clientKey ?? null);
+}
+
+function touch(ip) {
+  db.prepare("UPDATE bridge SET ip = ?, last_seen = datetime('now') WHERE id = 1").run(ip);
+}
+
+function isPaired() {
+  const b = getStored();
+  return !!(b && b.app_key);
+}
+
+// Return a reachable bridge row, transparently healing a changed IP.
+async function resolve() {
+  const stored = getStored();
+  if (!stored) {
+    const e = new Error('Ingen brygga är ihopparad ännu');
+    e.code = 'NO_BRIDGE';
+    throw e;
+  }
+
+  // Fast path: the stored IP still answers and is the right bridge.
+  const hit = await client.probe(stored.ip);
+  if (hit && hit.bridgeid === stored.bridgeid) {
+    touch(stored.ip);
+    return stored;
+  }
+
+  // IP likely changed — re-discover on the LAN and match by stable bridgeid.
+  const match = (await discover()).find((b) => b.id === stored.bridgeid);
+  if (match) {
+    if (match.ip !== stored.ip) touch(match.ip);
+    return { ...stored, ip: match.ip };
+  }
+
+  const e = new Error('Hittar inte bryggan på nätverket');
+  e.code = 'UNREACHABLE';
+  throw e;
+}
+
+async function api(method, resourcePath, body) {
+  const b = await resolve();
+  const res = await client.clip(b.ip, b.app_key, resourcePath, { method, body });
+  if (res.status === 401 || res.status === 403) {
+    const e = new Error('Brygg-nyckeln avvisades — para om bryggan');
+    e.code = 'UNAUTHORIZED';
+    throw e;
+  }
+  if (res.status >= 400) {
+    const detail = res.body?.errors?.[0]?.description || `HTTP ${res.status}`;
+    throw new Error(`Bryggan svarade med fel: ${detail}`);
+  }
+  return res.body?.data ?? [];
+}
+
+const getRooms = () => api('GET', '/room');
+const getDevices = () => api('GET', '/device');
+const getLights = () => api('GET', '/light');
+const setGroupedLight = (id, state) => api('PUT', `/grouped_light/${id}`, state);
+const setLight = (id, state) => api('PUT', `/light/${id}`, state);
+
+// Map a room's resource id to its grouped_light service id (used to control the
+// whole room at once).
+function roomGroupedLightId(room) {
+  return room?.services?.find((s) => s.rtype === 'grouped_light')?.rid || null;
+}
+
+// Build a lightId -> roomId map by joining rooms -> devices -> light services.
+async function lightRoomMap() {
+  const [rooms, devices] = await Promise.all([getRooms(), getDevices()]);
+  const deviceToRoom = new Map();
+  for (const room of rooms) {
+    for (const child of room.children || []) {
+      if (child.rtype === 'device') deviceToRoom.set(child.rid, room.id);
+    }
+  }
+  const map = new Map();
+  for (const dev of devices) {
+    const roomId = deviceToRoom.get(dev.id);
+    if (!roomId) continue;
+    for (const svc of dev.services || []) {
+      if (svc.rtype === 'light') map.set(svc.rid, roomId);
+    }
+  }
+  return map;
+}
+
+module.exports = {
+  getStored,
+  saveBridge,
+  isPaired,
+  resolve,
+  getRooms,
+  getDevices,
+  getLights,
+  setGroupedLight,
+  setLight,
+  roomGroupedLightId,
+  lightRoomMap,
+};

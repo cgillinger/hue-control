@@ -6,6 +6,7 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 
 const authRoutes = require('./src/routes/auth');
+const hueRoutes = require('./src/routes/hue');
 require('./src/db');
 
 const app = express();
@@ -16,6 +17,7 @@ app.use(cookieParser());
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
+app.use('/api/hue', hueRoutes);
 
 const PORT = process.env.PORT || 3080;
 app.listen(PORT, () => {
