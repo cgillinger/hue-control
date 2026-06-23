@@ -6,6 +6,7 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 
 const authRoutes = require('./src/routes/auth');
+const userRoutes = require('./src/routes/users');
 const hueRoutes = require('./src/routes/hue');
 const scheduleRoutes = require('./src/routes/schedules');
 const scheduler = require('./src/scheduler');
@@ -19,6 +20,7 @@ app.use(cookieParser());
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
 app.use('/api/hue', hueRoutes);
 app.use('/api/schedules', scheduleRoutes);
 
