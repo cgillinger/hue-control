@@ -79,6 +79,37 @@ const getLights = () => api('GET', '/light');
 const setGroupedLight = (id, state) => api('PUT', `/grouped_light/${id}`, state);
 const setLight = (id, state) => api('PUT', `/light/${id}`, state);
 
+// Native bridge routines/automations (created by the Hue app or accessories).
+// Third parties can read these and toggle them on/off, but cannot create them.
+const getBehaviors = () => api('GET', '/behavior_instance');
+const setBehaviorEnabled = (id, enabled) =>
+  api('PUT', `/behavior_instance/${id}`, { enabled: !!enabled });
+
+// Deep-scan a behavior's configuration for resource references of given rtypes.
+function collectRids(node, rtypes, out) {
+  if (!node || typeof node !== 'object') return out;
+  if (Array.isArray(node)) {
+    for (const x of node) collectRids(x, rtypes, out);
+    return out;
+  }
+  if (typeof node.rid === 'string' && rtypes.has(node.rtype)) out.add(node.rid);
+  for (const key of Object.keys(node)) collectRids(node[key], rtypes, out);
+  return out;
+}
+
+// Which bridge behaviors touch a given room (directly or via its grouped_light).
+// Used to warn about — or take over — routines that would collide with our own
+// schedules for the same room.
+async function behaviorsForRoom(roomId) {
+  const [rooms, behaviors] = await Promise.all([getRooms(), getBehaviors()]);
+  const room = rooms.find((r) => r.id === roomId);
+  const groupId = room ? roomGroupedLightId(room) : null;
+  return behaviors.filter((b) => {
+    const refs = collectRids(b.configuration, new Set(['room', 'zone', 'grouped_light']), new Set());
+    return refs.has(roomId) || (groupId && refs.has(groupId));
+  });
+}
+
 // Map a room's resource id to its grouped_light service id (used to control the
 // whole room at once).
 function roomGroupedLightId(room) {
@@ -115,6 +146,9 @@ module.exports = {
   getLights,
   setGroupedLight,
   setLight,
+  getBehaviors,
+  setBehaviorEnabled,
+  behaviorsForRoom,
   roomGroupedLightId,
   lightRoomMap,
 };

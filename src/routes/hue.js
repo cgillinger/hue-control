@@ -142,4 +142,52 @@ router.put('/lights/:id', authenticate, async (req, res) => {
   }
 });
 
+// --- Native bridge routines (coexistence) ---------------------------------
+
+function behaviorJson(b) {
+  return {
+    id: b.id,
+    name: b.metadata?.name || '(namnlös)',
+    enabled: b.enabled,
+    scriptId: b.script_id,
+  };
+}
+
+// All routines that live on the bridge (Hue app, dimmer switches, sensors...).
+router.get('/behaviors', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const list = await bridge.getBehaviors();
+    res.json(list.map(behaviorJson));
+  } catch (err) {
+    sendErr(res, err);
+  }
+});
+
+// Enable/disable a bridge routine — lets our app "take over" a room without
+// deleting the original routine (just turns it off).
+router.put('/behaviors/:id', authenticate, requireAdmin, async (req, res) => {
+  if (typeof req.body?.enabled !== 'boolean') {
+    return res.status(400).json({ error: 'enabled (true/false) krävs' });
+  }
+  try {
+    await bridge.setBehaviorEnabled(req.params.id, req.body.enabled);
+    res.json({ ok: true });
+  } catch (err) {
+    sendErr(res, err);
+  }
+});
+
+// Bridge routines that touch a specific room — drives the conflict warning.
+router.get('/rooms/:id/behaviors', authenticate, async (req, res) => {
+  if (req.user.role !== 'admin' && !userOwnsRoom(req.user.id, req.params.id)) {
+    return res.status(403).json({ error: 'Du har inte tillgång till det här rummet' });
+  }
+  try {
+    const list = await bridge.behaviorsForRoom(req.params.id);
+    res.json(list.map(behaviorJson));
+  } catch (err) {
+    sendErr(res, err);
+  }
+});
+
 module.exports = router;
