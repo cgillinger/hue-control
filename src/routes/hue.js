@@ -125,6 +125,30 @@ router.get('/lights', authenticate, requireAdmin, async (req, res) => {
   }
 });
 
+// Lights in one room, with each light's supported effects. A child may read a
+// room assigned to them — this drives the effect picker.
+router.get('/rooms/:id/lights', authenticate, async (req, res) => {
+  if (req.user.role !== 'admin' && !userOwnsRoom(req.user.id, req.params.id)) {
+    return res.status(403).json({ error: 'Du har inte tillgång till det här rummet' });
+  }
+  try {
+    const [lights, map] = await Promise.all([bridge.getLights(), bridge.lightRoomMap()]);
+    const inRoom = lights.filter((l) => map.get(l.id) === req.params.id);
+    res.json(
+      inRoom.map((l) => ({
+        id: l.id,
+        name: l.metadata?.name,
+        on: l.on?.on,
+        brightness: l.dimming?.brightness,
+        hasColor: !!l.color,
+        effects: l.effects?.effect_values || [],
+      }))
+    );
+  } catch (err) {
+    sendErr(res, err);
+  }
+});
+
 // Control a single light (on/off, brightness, colour, effect). A child may only
 // touch a light that lives in a room assigned to them.
 router.put('/lights/:id', authenticate, async (req, res) => {
