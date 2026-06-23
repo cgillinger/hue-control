@@ -5,6 +5,7 @@ const { discover } = require('../hue/discovery');
 const { authenticate, requireAdmin } = require('../middleware/auth');
 const { userOwnsRoom } = require('../access');
 const { buildState } = require('../hue/state');
+const coexistence = require('../coexistence');
 
 const router = express.Router();
 
@@ -147,8 +148,9 @@ router.put('/lights/:id', authenticate, async (req, res) => {
 function behaviorJson(b) {
   return {
     id: b.id,
-    name: b.metadata?.name || '(namnlös)',
+    name: (b.metadata?.name || '(namnlös)').trim(),
     enabled: b.enabled,
+    deviceTriggered: bridge.isDeviceTriggered(b), // switch/sensor vs time-based
     scriptId: b.script_id,
   };
 }
@@ -185,6 +187,21 @@ router.get('/rooms/:id/behaviors', authenticate, async (req, res) => {
   try {
     const list = await bridge.behaviorsForRoom(req.params.id);
     res.json(list.map(behaviorJson));
+  } catch (err) {
+    sendErr(res, err);
+  }
+});
+
+// Bridge routines we have paused on the user's behalf, with one-click restore —
+// so a paused "Vakna Lova" is never a mystery.
+router.get('/overrides', authenticate, requireAdmin, (req, res) => {
+  res.json(coexistence.listActive());
+});
+
+router.post('/overrides/:behaviorId/restore', authenticate, requireAdmin, async (req, res) => {
+  try {
+    await coexistence.restoreBehavior(req.params.behaviorId);
+    res.json({ ok: true });
   } catch (err) {
     sendErr(res, err);
   }

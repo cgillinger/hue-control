@@ -97,6 +97,14 @@ function collectRids(node, rtypes, out) {
   return out;
 }
 
+// A behavior is event-triggered (a switch or sensor) if its configuration
+// references a controlling device. Such routines react to button presses or
+// motion and don't collide with a timed schedule — only time-based routines
+// (wake-up, timers), which reference no device, are real schedule conflicts.
+function isDeviceTriggered(behavior) {
+  return collectRids(behavior.configuration, new Set(['device']), new Set()).size > 0;
+}
+
 // Which bridge behaviors touch a given room (directly or via its grouped_light).
 // Used to warn about — or take over — routines that would collide with our own
 // schedules for the same room.
@@ -149,6 +157,7 @@ module.exports = {
   getBehaviors,
   setBehaviorEnabled,
   behaviorsForRoom,
+  isDeviceTriggered,
   roomGroupedLightId,
   lightRoomMap,
 };

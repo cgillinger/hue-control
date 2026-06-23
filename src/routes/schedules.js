@@ -3,36 +3,11 @@ const db = require('../db');
 const { authenticate } = require('../middleware/auth');
 const { canAccessRoom } = require('../access');
 const { sanitizeAction } = require('../hue/state');
-const bridge = require('../hue/bridge');
+const coexistence = require('../coexistence');
 const scheduler = require('../scheduler');
 
 const router = express.Router();
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-// Best-effort coexistence check: surface (and optionally take over) bridge
-// routines that touch the same room. Never blocks schedule CRUD — if the bridge
-// is unreachable we simply return no conflicts.
-async function bridgeCoexistence(roomId, user, disable) {
-  try {
-    const conflicts = (await bridge.behaviorsForRoom(roomId))
-      .filter((b) => b.enabled)
-      .map((b) => ({ id: b.id, name: b.metadata?.name || '(namnlös)' }));
-    const disabled = [];
-    if (disable && user.role === 'admin') {
-      for (const c of conflicts) {
-        try {
-          await bridge.setBehaviorEnabled(c.id, false);
-          disabled.push(c);
-        } catch {
-          /* leave it enabled if the toggle failed */
-        }
-      }
-    }
-    return { conflicts, disabled };
-  } catch {
-    return { conflicts: [], disabled: [] };
-  }
-}
 
 function attachCoexistence(out, { conflicts, disabled }) {
   if (!conflicts.length) return out;
@@ -111,9 +86,10 @@ router.post('/', authenticate, async (req, res) => {
       JSON.stringify(sanitizeAction(req.body.action)),
       req.body.enabled === false ? 0 : 1
     );
-  const out = rowToJson(getRow(info.lastInsertRowid));
-  const coex = await bridgeCoexistence(roomId, req.user, req.body.disableBridgeConflicts === true);
-  res.status(201).json(attachCoexistence(out, coex));
+  const scheduleId = info.lastInsertRowid;
+  const disable = req.user.role === 'admin' && req.body.disableBridgeConflicts === true;
+  const coex = await coexistence.check(roomId, scheduleId, { disable });
+  res.status(201).json(attachCoexistence(rowToJson(getRow(scheduleId)), coex));
 });
 
 router.put('/:id', authenticate, async (req, res) => {
@@ -141,17 +117,25 @@ router.put('/:id', authenticate, async (req, res) => {
   db.prepare(
     'UPDATE schedules SET name = ?, hue_room_id = ?, time = ?, days = ?, action = ?, enabled = ? WHERE id = ?'
   ).run(name, roomId, time, days.join(','), action, enabled, row.id);
-  const out = rowToJson(getRow(row.id));
-  const coex = await bridgeCoexistence(roomId, req.user, req.body.disableBridgeConflicts === true);
-  res.json(attachCoexistence(out, coex));
+
+  // If the schedule moved rooms or was disabled, release any routines it paused
+  // so we never leave a sibling routine off for no reason.
+  if (roomId !== row.hue_room_id || enabled === 0) {
+    await coexistence.restoreForSchedule(row.id);
+  }
+  const disable = enabled === 1 && req.user.role === 'admin' && req.body.disableBridgeConflicts === true;
+  const coex = await coexistence.check(roomId, row.id, { disable });
+  res.json(attachCoexistence(rowToJson(getRow(row.id)), coex));
 });
 
-router.delete('/:id', authenticate, (req, res) => {
+router.delete('/:id', authenticate, async (req, res) => {
   const row = getRow(req.params.id);
   if (!row) return res.status(404).json({ error: 'Schemat finns inte' });
   if (!canEdit(req.user, row)) {
     return res.status(403).json({ error: 'Bara ägaren kan ta bort det här schemat' });
   }
+  // Restore bridge routines this schedule had paused before it disappears.
+  await coexistence.restoreForSchedule(row.id);
   db.prepare('DELETE FROM schedules WHERE id = ?').run(row.id);
   res.json({ ok: true });
 });

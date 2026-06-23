@@ -57,6 +57,20 @@ db.exec(`
     created_at TEXT DEFAULT (datetime('now')),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+
+  -- Audit of bridge routines we have paused on a user's behalf, so we can show
+  -- why a routine is off and restore it later. A row is "active" while
+  -- restored_at IS NULL. schedule_id is the schedule that owns the pause (it may
+  -- dangle after the schedule is gone — we keep the row for history).
+  CREATE TABLE IF NOT EXISTS bridge_overrides (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    behavior_id TEXT NOT NULL,
+    behavior_name TEXT,
+    room_id TEXT,
+    schedule_id INTEGER,
+    disabled_at TEXT DEFAULT (datetime('now')),
+    restored_at TEXT
+  );
 `);
 
 const existingAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
