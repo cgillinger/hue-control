@@ -45,7 +45,7 @@ in **Rum & barn** after signing in.
 
 ```bash
 echo "JWT_SECRET=$(openssl rand -hex 32)" > .env
-docker compose up -d --build  # http://<host>:8095
+docker compose up -d --build  # http://<host>:8099
 ```
 
 The SQLite database lives in `./data` (bind-mounted), so it survives restarts.

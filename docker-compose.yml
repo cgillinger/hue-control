@@ -4,7 +4,7 @@ services:
     container_name: hue-control
     restart: unless-stopped
     ports:
-      - "8095:3080"
+      - "8099:3080"
     environment:
       - PORT=3080
       - TZ=Europe/Stockholm
