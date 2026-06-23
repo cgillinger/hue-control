@@ -1,51 +1,16 @@
 const express = require('express');
-const db = require('../db');
 const client = require('../hue/client');
 const bridge = require('../hue/bridge');
 const { discover } = require('../hue/discovery');
 const { authenticate, requireAdmin } = require('../middleware/auth');
+const { userOwnsRoom } = require('../access');
+const { buildState } = require('../hue/state');
 
 const router = express.Router();
-
-// Effects supported by the CLIP v2 API. The bridge rejects effects a given lamp
-// can't do, so this is just an allow-list to avoid forwarding arbitrary strings.
-const EFFECTS = new Set([
-  'no_effect', 'candle', 'fire', 'prism', 'sparkle', 'opal',
-  'glisten', 'cosmos', 'sunbeam', 'enchant', 'underwater',
-]);
 
 function sendErr(res, err) {
   const status = { NO_BRIDGE: 409, UNREACHABLE: 503, UNAUTHORIZED: 401, LINK_BUTTON: 428 };
   res.status(status[err.code] || 500).json({ error: err.message, code: err.code });
-}
-
-function userOwnsRoom(userId, roomId) {
-  return !!db
-    .prepare('SELECT 1 FROM user_rooms WHERE user_id = ? AND hue_room_id = ?')
-    .get(userId, roomId);
-}
-
-// Translate a simple request body into a CLIP v2 light/group state payload.
-function buildState(input = {}) {
-  const state = {};
-  if (typeof input.on === 'boolean') state.on = { on: input.on };
-  if (typeof input.brightness === 'number') {
-    state.dimming = { brightness: Math.max(0, Math.min(100, input.brightness)) };
-  }
-  if (typeof input.mirek === 'number') {
-    state.color_temperature = { mirek: Math.max(153, Math.min(500, input.mirek)) };
-  }
-  if (input.color && typeof input.color.x === 'number' && typeof input.color.y === 'number') {
-    state.color = { xy: { x: input.color.x, y: input.color.y } };
-  }
-  if (typeof input.effect === 'string' && EFFECTS.has(input.effect)) {
-    state.effects = { effect: input.effect };
-  }
-  // Smooth transition (e.g. a slow sunrise fade), capped at ~100 minutes.
-  if (typeof input.durationMs === 'number' && input.durationMs > 0) {
-    state.dynamics = { duration: Math.min(Math.round(input.durationMs), 6000000) };
-  }
-  return state;
 }
 
 // --- Bridge setup (admin) -------------------------------------------------

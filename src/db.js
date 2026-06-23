@@ -40,6 +40,23 @@ db.exec(`
     client_key TEXT,
     last_seen TEXT
   );
+
+  -- A schedule belongs to a user (the owner); only the owner or an admin may
+  -- edit it. days is a CSV of ISO weekdays (1=Mon..7=Sun); action is JSON in the
+  -- simple control vocabulary (on/brightness/mirek/color/effect/durationMs).
+  CREATE TABLE IF NOT EXISTS schedules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    hue_room_id TEXT NOT NULL,
+    time TEXT NOT NULL,
+    days TEXT NOT NULL,
+    action TEXT NOT NULL DEFAULT '{}',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    last_fired TEXT,
+    created_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
 `);
 
 const existingAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
