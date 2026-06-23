@@ -1,5 +1,81 @@
 # hue-control
 
-A small self-hosted Node.js/Express web app for controlling Philips Hue lights on your local network.
+A small self-hosted web app for controlling Philips Hue lights on your local
+network — built for a family. It adds per-user access, scheduled sunrise
+wake-ups, and a playful, themeable effects PWA on top of the Hue bridge.
 
-> This is a personal hobby project I build for my own use and publish in case it's useful to someone else. I work on it in my spare time, so issues and PRs are welcome but replies may be slow. Use at your own risk.
+> This is a personal hobby project I build for my own use and publish in case
+> it's useful to someone else. I work on it in my spare time, so issues and PRs
+> are welcome but replies may be slow. Use at your own risk.
+
+## Features
+
+- **Bridge integration (CLIP API v2)** — discovery (mDNS + cloud fallback),
+  link-button pairing, and automatic recovery if the bridge changes IP (matched
+  on the stable bridge id).
+- **Per-user access** — name + PIN sign-in. Children only see and control the
+  rooms assigned to them, so one child can't change a sibling's lights or
+  wake-up.
+- **Scheduled wake-ups** — a slow sunrise fade-in at a chosen time/days, run by
+  an in-app scheduler on the always-on host. Each schedule is owned by a user;
+  only the owner or an admin can edit it.
+- **Coexistence with the Hue app's routines** — reads the bridge's own routines,
+  warns when one would collide with a schedule, and can pause it (never delete).
+  Everything we pause is tracked and restorable, and auto-restored when the
+  schedule is removed.
+- **Effects PWA** — installable, offline-capable. Big touch targets and a
+  per-light effect picker (candle, fire, prism, sparkle, …) showing only what
+  each lamp supports.
+- **Theme framework** — themes are declarative entries in a registry; the engine
+  applies them as CSS variables and the switcher + ambient glow read the
+  registry automatically, so adding a theme is a drop-in.
+
+## Quick start (local)
+
+```bash
+npm install
+cp .env.example .env          # set JWT_SECRET to a random string
+npm start                     # http://localhost:3080
+```
+
+A default admin (name `admin`, PIN `0000`) is created on first run — change it
+in **Rum & barn** after signing in.
+
+## Deploy with Docker
+
+```bash
+echo "JWT_SECRET=$(openssl rand -hex 32)" > .env
+docker compose up -d --build  # http://<host>:8095
+```
+
+The SQLite database lives in `./data` (bind-mounted), so it survives restarts.
+`TZ` defaults to `Europe/Stockholm` — set it to your timezone, since wake-up
+times are evaluated in local time.
+
+## Pairing the bridge
+
+1. Sign in as an admin and open **Brygga**.
+2. Press the round link button on the Hue bridge.
+3. Click **Para brygga** within 30 seconds.
+
+The application key is stored in the database; you only pair once.
+
+## Configuration
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `PORT` | `3080` | HTTP port inside the app |
+| `JWT_SECRET` | — | Signing secret for session cookies (required) |
+| `DB_PATH` | `./data/hue-control.db` | SQLite database file |
+| `TZ` | `Europe/Stockholm` | Timezone for the scheduler |
+
+## Architecture
+
+- **Backend** — Node.js / Express, `better-sqlite3`, PIN-based JWT auth in an
+  httpOnly cookie. A `node-cron` tick fires due schedules each minute.
+- **Frontend** — a no-build vanilla PWA (ES modules, self-hosted fonts) served
+  by Express from `public/`.
+- **Bridge** — talked to over the local HTTPS CLIP API v2; the bridge's
+  self-signed certificate is accepted on the trusted LAN.
+
+LAN-only by design: no public exposure, no port forwarding.

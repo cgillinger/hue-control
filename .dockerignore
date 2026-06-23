@@ -1,0 +1,9 @@
+node_modules
+data
+.env
+.git
+.gitignore
+shots
+.playwright-mcp
+*.md
+!README.md

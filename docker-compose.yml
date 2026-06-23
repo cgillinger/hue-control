@@ -1,0 +1,14 @@
+services:
+  hue-control:
+    build: .
+    container_name: hue-control
+    restart: unless-stopped
+    ports:
+      - "8095:3080"
+    environment:
+      - PORT=3080
+      - TZ=Europe/Stockholm
+      - JWT_SECRET=${JWT_SECRET:?sätt JWT_SECRET i .env}
+      - DB_PATH=/data/hue-control.db
+    volumes:
+      - ./data:/data
