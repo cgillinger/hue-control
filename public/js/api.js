@@ -33,4 +33,25 @@ export const api = {
   setRoom: (id, state) => req('PUT', `/hue/rooms/${id}`, state),
   roomLights: (id) => req('GET', `/hue/rooms/${id}/lights`),
   setLight: (id, state) => req('PUT', `/hue/lights/${id}`, state),
+
+  // schedules
+  schedules: () => req('GET', '/schedules'),
+  createSchedule: (s) => req('POST', '/schedules', s),
+  updateSchedule: (id, s) => req('PUT', `/schedules/${id}`, s),
+  deleteSchedule: (id) => req('DELETE', `/schedules/${id}`),
+  runSchedule: (id) => req('POST', `/schedules/${id}/run`),
+
+  // users (admin)
+  users: () => req('GET', '/users'),
+  createUser: (u) => req('POST', '/users', u),
+  updateUser: (id, u) => req('PUT', `/users/${id}`, u),
+  deleteUser: (id) => req('DELETE', `/users/${id}`),
+
+  // bridge setup + routines (admin)
+  discover: () => req('GET', '/hue/discover'),
+  pair: (body) => req('POST', '/hue/pair', body || {}),
+  behaviors: () => req('GET', '/hue/behaviors'),
+  setBehavior: (id, enabled) => req('PUT', `/hue/behaviors/${id}`, { enabled }),
+  overrides: () => req('GET', '/hue/overrides'),
+  restoreOverride: (id) => req('POST', `/hue/overrides/${id}/restore`),
 };
