@@ -210,14 +210,16 @@ select.input { appearance: none; background-image:
 .icon-btn { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid var(--line); }
 .tap-pic { display: block; width: 100%; max-width: 248px; margin: 0 auto;
   filter: drop-shadow(0 14px 22px color-mix(in srgb, var(--accent) 30%, transparent)); }
-.tap-face { fill: var(--surface-hi); stroke: var(--line); stroke-width: 1.5; transition: fill 0.2s; }
+/* The switch keeps its real colours in every theme; the accent marks a choice. */
 .tap-btn { cursor: pointer; }
-.tap-btn circle.dot-mark { fill: var(--text-dim); pointer-events: none; }
-.tap-btn:hover .tap-face { fill: color-mix(in srgb, var(--accent) 16%, var(--surface-hi)); }
-.tap-btn.on .tap-face { fill: color-mix(in srgb, var(--accent) 38%, var(--surface-hi)); stroke: var(--accent); }
-.tap-btn.on circle.dot-mark { fill: var(--text); }
-.tap-btn:focus-visible { outline: none; }
-.tap-btn:focus-visible .tap-face { stroke: var(--text); stroke-width: 3; }
+.tap-rim { fill: none; stroke-width: 1.4; pointer-events: none; }
+.tap-tint { fill: var(--accent); stroke: var(--accent); stroke-width: 0; fill-opacity: 0;
+  pointer-events: none; transition: fill-opacity 0.2s; }
+.dot-mark { fill: #2b2928; pointer-events: none; }
+.tap-btn:hover .tap-tint { fill-opacity: 0.16; }
+.tap-btn.on .tap-tint { fill-opacity: 0.55; stroke-width: 2.5; }
+.tap-btn:focus { outline: none; }
+.tap-btn:focus-visible .tap-tint { stroke: #2b2928; stroke-width: 3; }
 .tap-line { display: block; width: 100%; min-height: 44px; text-align: left; padding: 8px 10px;
   border-radius: var(--r-sm); border: 1px solid transparent; }
 .tap-line.on { border-color: var(--accent); }

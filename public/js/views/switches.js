@@ -7,31 +7,41 @@ const TYPES = [
 
 // --- the picture ------------------------------------------------------------
 
-const point = (r, deg) => {
-  const a = (deg * Math.PI) / 180;
-  return `${(120 + r * Math.cos(a)).toFixed(1)},${(120 + r * Math.sin(a)).toFixed(1)}`;
-};
-
-// Ring segment between two angles (0 = right, 90 = straight down).
-const arc = (from, to) =>
-  `M${point(112, from)} A112,112 0 0 1 ${point(112, to)} L${point(68, to)} A68,68 0 0 0 ${point(68, from)} Z`;
-
-// n small marks in a row, as printed on the switch.
-const dots = (n, cx, cy) =>
-  Array.from({ length: n }, (_, i) =>
-    `<circle class="dot-mark" cx="${(cx + (i - (n - 1) / 2) * 9).toFixed(1)}" cy="${cy.toFixed(1)}" r="3"/>`).join('');
+// Modelled on the real switch: the whole white plate is button 1, with three
+// round, slightly dished buttons in it.
+const TAP_BUTTONS = [
+  { n: 1, x: 120, y: 122, r: 108, dots: [[0, -34]] },
+  { n: 2, x: 59, y: 132, r: 30, dots: [[0, -3], [0, 3]] },
+  { n: 3, x: 120, y: 187, r: 30, dots: [[-2.5, -3], [-2.5, 3], [2.5, 0]] },
+  { n: 4, x: 181, y: 132, r: 30, dots: [[-3, -3], [3, -3], [-3, 3], [3, 3]] },
+];
 
 // Static markup only; names from the bridge are added as attributes afterwards.
 function tapSvg() {
-  // Left to right: 2, 3, 4.
-  const arcs = [[2, 112, 156], [3, 68, 112], [4, 24, 68]].map(([n, from, to]) => {
-    const [x, y] = point(90, (from + to) / 2).split(',').map(Number);
-    return `<g class="tap-btn" data-n="${n}"><path class="tap-face" d="${arc(from, to)}"/>${dots(n, x, y)}</g>`;
+  const buttons = TAP_BUTTONS.map(({ n, x, y, r, dots }) => {
+    const circle = (cls, extra = '') => `<circle class="${cls}" cx="${x}" cy="${y}" r="${r}" ${extra}/>`;
+    return `<g class="tap-btn" data-n="${n}">
+      ${circle('tap-face', `fill="url(#${n === 1 ? 'tap-plate' : 'tap-dish'})"`)}
+      ${n === 1 ? '' : circle('tap-rim', 'stroke="url(#tap-edge)"')}
+      ${circle('tap-tint')}
+      ${dots.map(([dx, dy]) => `<circle class="dot-mark" cx="${x + dx}" cy="${y + dy}" r="1.9"/>`).join('')}
+    </g>`;
   });
   return `<svg class="tap-pic" viewBox="0 0 240 240">
-    <circle cx="120" cy="120" r="118" fill="var(--surface)" stroke="var(--line)" stroke-width="2"/>
-    <g class="tap-btn" data-n="1"><circle class="tap-face" cx="120" cy="104" r="58"/>${dots(1, 120, 104)}</g>
-    ${arcs.join('')}
+    <defs>
+      <linearGradient id="tap-plate" x1="0.3" y1="0" x2="0.7" y2="1">
+        <stop offset="0" stop-color="#f4f2f0"/><stop offset="1" stop-color="#d3cfcc"/></linearGradient>
+      <linearGradient id="tap-dish" x1="0.15" y1="0.1" x2="0.85" y2="0.9">
+        <stop offset="0" stop-color="#c9c5c2"/><stop offset="1" stop-color="#efedeb"/></linearGradient>
+      <linearGradient id="tap-edge" x1="0.15" y1="0.1" x2="0.85" y2="0.9">
+        <stop offset="0" stop-color="#55504d"/><stop offset="0.6" stop-color="#a39e9a"/>
+        <stop offset="1" stop-color="#ffffff"/></linearGradient>
+      <linearGradient id="tap-base" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#9c9b9b"/><stop offset="1" stop-color="#6f6d6d"/></linearGradient>
+    </defs>
+    <circle cx="120" cy="118" r="113" fill="url(#tap-base)"/>
+    <circle cx="120" cy="121" r="109.5" fill="#2b2928"/>
+    ${buttons.join('')}
   </svg>`;
 }
 
