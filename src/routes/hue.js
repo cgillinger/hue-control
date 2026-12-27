@@ -7,6 +7,7 @@ const { userOwnsRoom } = require('../access');
 const { buildState } = require('../hue/state');
 const coexistence = require('../coexistence');
 const { wrap } = require('../async');
+const { sendErr } = require('../sendErr');
 
 const router = express.Router();
 
@@ -18,13 +19,6 @@ function stateFrom(body) {
 }
 
 const NOTHING_TO_SET = 'Inget att ändra — ange on, brightness, mirek, color eller effect';
-
-function sendErr(res, err) {
-  // A rejected bridge key is 502, not 401: 401 is reserved for "not signed in to
-  // this app", which the frontend answers by showing the sign-in screen.
-  const status = { NO_BRIDGE: 409, UNREACHABLE: 503, UNAUTHORIZED: 502, LINK_BUTTON: 428 };
-  res.status(status[err.code] || 500).json({ error: err.message, code: err.code });
-}
 
 // --- Bridge setup (admin) -------------------------------------------------
 
@@ -233,7 +227,7 @@ router.get('/rooms/:id/behaviors', authenticate, wrap(async (req, res) => {
 }));
 
 // Bridge routines we have paused on the user's behalf, with one-click restore —
-// so a paused "Vakna Lova" is never a mystery.
+// so a paused "Vakna Alva" is never a mystery.
 router.get('/overrides', authenticate, requireAdmin, (req, res) => {
   res.json(coexistence.listActive());
 });

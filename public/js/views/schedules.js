@@ -52,7 +52,7 @@ function daysLabel(days) {
 }
 
 function scheduleForm(rooms, existing, onDone) {
-  const name = el('input', { class: 'input', placeholder: 'T.ex. Morgon Siri', value: existing?.name || '' });
+  const name = el('input', { class: 'input', placeholder: 'T.ex. Morgon Alva', value: existing?.name || '' });
   const room = el('select', { class: 'input' },
     rooms.map((r) => el('option', { value: r.id, selected: existing?.roomId === r.id }, r.name || 'Rum')));
   const time = el('input', { class: 'input', type: 'time', value: existing?.time || '06:45' });

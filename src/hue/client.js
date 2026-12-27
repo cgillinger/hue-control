@@ -17,10 +17,14 @@ function request(ip, opts = {}) {
     const req = https.request(
       {
         host: ip,
-        port: 443,
+        // Overridable so tests can stand up a mock bridge on an unprivileged port.
+        port: Number(process.env.HUE_BRIDGE_PORT) || 443,
         method,
         path,
-        agent,
+        // A POST gets its own connection: on a reused one we could not tell
+        // whether a failed request was processed, and re-sending would duplicate.
+        agent: method === 'POST' ? false : agent,
+        rejectUnauthorized: false,
         headers: {
           'Content-Type': 'application/json',
           ...headers,
@@ -96,4 +100,9 @@ function clip(ip, appKey, resourcePath, { method = 'GET', body } = {}) {
   });
 }
 
-module.exports = { request, pair, probe, clip };
+// Legacy v1 call. The app key is part of the URL, so never log or echo the path.
+function v1(ip, appKey, resourcePath, { method = 'GET', body } = {}) {
+  return request(ip, { method, path: `/api/${appKey}${resourcePath}`, body });
+}
+
+module.exports = { request, pair, probe, clip, v1 };

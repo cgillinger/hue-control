@@ -88,44 +88,86 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const BUSY = new Set([429, 503]);
 const BACKOFF_MS = [300, 1200];
 
-async function send(ip, appKey, method, resourcePath, body) {
+async function retryBusy(call) {
   for (let attempt = 0; ; attempt++) {
-    const res = await client.clip(ip, appKey, resourcePath, { method, body });
+    const res = await call();
     if (!BUSY.has(res.status) || attempt >= BACKOFF_MS.length) return res;
     await sleep(BACKOFF_MS[attempt]);
   }
 }
 
-const refused = (res) => res.status === 401 || res.status === 403;
+// Errors raised while connecting: the request never reached the bridge.
+const NOT_SENT = new Set(['ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'EHOSTDOWN']);
 
-async function api(method, resourcePath, body) {
+// Shared by both API generations: stored address first, healing and busy retry.
+async function withBridge(method, call, refused) {
   const stored = getStored();
   if (!stored || !stored.app_key) throw bridgeError('NO_BRIDGE', 'Ingen brygga är ihopparad ännu');
+  const send = (b) => retryBusy(() => call(b));
 
   // Go straight to the last known address. Only when that fails do we spend
   // time on finding out where the bridge is now.
   let res;
   try {
-    res = await send(stored.ip, stored.app_key, method, resourcePath, body);
-  } catch {
-    const b = await resolve();
-    res = await send(b.ip, b.app_key, method, resourcePath, body);
+    res = await send(stored);
+  } catch (err) {
+    // A POST that may have arrived must not be sent again.
+    if (method === 'POST' && !NOT_SENT.has(err.code)) {
+      throw bridgeError('UNREACHABLE', 'Bryggan svarade inte');
+    }
+    res = await send(await resolve());
   }
   if (refused(res)) {
     // Another device may have taken over the old address; ask the real bridge
     // before concluding that the key is no longer valid.
     const b = await resolve();
-    if (b.ip !== stored.ip) res = await send(b.ip, b.app_key, method, resourcePath, body);
+    if (b.ip !== stored.ip) res = await send(b);
   }
   if (refused(res)) {
     throw bridgeError('UNAUTHORIZED', 'Brygg-nyckeln avvisades — para om bryggan');
   }
+  return res;
+}
+
+const refusedStatus = (res) => res.status === 401 || res.status === 403;
+
+async function api(method, resourcePath, body) {
+  const res = await withBridge(
+    method,
+    (b) => client.clip(b.ip, b.app_key, resourcePath, { method, body }),
+    refusedStatus
+  );
   if (res.status >= 400) {
     const detail = res.body?.errors?.[0]?.description || `HTTP ${res.status}`;
     throw new Error(`Bryggan svarade med fel: ${detail}`);
   }
   return res.body?.data ?? [];
 }
+
+// v1 reports failures as HTTP 200 with an array of error objects.
+const v1Errors = (res) => (Array.isArray(res.body) ? res.body.filter((x) => x?.error) : []);
+
+async function apiV1(method, resourcePath, body) {
+  const res = await withBridge(
+    method,
+    (b) => client.v1(b.ip, b.app_key, resourcePath, { method, body }),
+    (r) => refusedStatus(r) || v1Errors(r).some((x) => x.error.type === 1)
+  );
+  const errors = v1Errors(res);
+  const ok =
+    res.status < 400 &&
+    !errors.length &&
+    (method === 'GET' ? res.body && typeof res.body === 'object' : Array.isArray(res.body));
+  if (!ok) {
+    // Only the description, scrubbed: the bridge can quote the URL, key and all.
+    const key = getStored().app_key;
+    const detail = String(errors[0]?.error.description || `HTTP ${res.status}`).split(key).join('***');
+    throw bridgeError('BRIDGE_ERROR', `Bryggan svarade med fel: ${detail}`);
+  }
+  return res.body;
+}
+
+const renameDevice = (id, name) => api('PUT', `/device/${id}`, { metadata: { name } });
 
 const getRooms = () => api('GET', '/room');
 const getDevices = () => api('GET', '/device');
@@ -134,7 +176,8 @@ const setGroupedLight = (id, state) => api('PUT', `/grouped_light/${id}`, state)
 const setLight = (id, state) => api('PUT', `/light/${id}`, state);
 
 // Native bridge routines/automations (created by the Hue app or accessories).
-// Third parties can read these and toggle them on/off, but cannot create them.
+// CLIP v2 also documents creating them with an ordinary app key; we only read
+// them and toggle them on/off.
 const getBehaviors = () => api('GET', '/behavior_instance');
 const setBehaviorEnabled = (id, enabled) =>
   api('PUT', `/behavior_instance/${id}`, { enabled: !!enabled });
@@ -214,4 +257,7 @@ module.exports = {
   isDeviceTriggered,
   roomGroupedLightId,
   lightRoomMap,
+  apiV1,
+  renameDevice,
+  collectRids,
 };

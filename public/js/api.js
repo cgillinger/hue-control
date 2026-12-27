@@ -45,6 +45,12 @@ export const api = {
   deleteSchedule: (id) => req('DELETE', `/schedules/${id}`),
   runSchedule: (id) => req('POST', `/schedules/${id}/run`),
 
+  // wall switches (admin)
+  switches: () => req('GET', '/switches'),
+  setButton: (id, n, body) => req('PUT', `/switches/${id}/buttons/${n}`, body),
+  renameSwitch: (id, name) => req('PUT', `/switches/${id}/name`, { name }),
+  restoreSwitch: (id, revision) => req('POST', `/switches/${id}/restore`, { revision }),
+
   // users (admin)
   users: () => req('GET', '/users'),
   createUser: (u) => req('POST', '/users', u),

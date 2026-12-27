@@ -6,11 +6,13 @@ import { effectsView } from './views/effects.js';
 import { schedulesView } from './views/schedules.js';
 import { usersView } from './views/users.js';
 import { bridgeView } from './views/bridge.js';
+import { switchesView } from './views/switches.js';
 
 // Route table. `all` = every signed-in user; `admin` = admins only.
 const ROUTES = [
   { id: 'effekter', label: 'Effekter', icon: '✨', view: effectsView, all: true },
   { id: 'scheman', label: 'Scheman', icon: '☀', view: schedulesView, admin: true },
+  { id: 'knappar', label: 'Knappar', icon: '⊚', view: switchesView, admin: true },
   { id: 'rum', label: 'Rum & barn', icon: '⌂', view: usersView, admin: true },
   { id: 'brygga', label: 'Brygga', icon: '◉', view: bridgeView, admin: true },
 ];

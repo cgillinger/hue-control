@@ -25,6 +25,9 @@ wake-ups, and a playful, themeable effects PWA on top of the Hue bridge.
   warns when one would collide with a schedule, and can pause it (never delete).
   Everything we pause is tracked and restorable, and auto-restored when the
   schedule is removed.
+- **Wall switch editor** — see and change what each button on an original Hue tap
+  switch does (toggle, on, off, scene), rename it, and undo. The settings are
+  stored on the bridge as rules, so the switch keeps working when this app is down.
 - **Effects PWA** — installable, offline-capable. Big touch targets and a
   per-light effect picker (candle, fire, prism, sparkle, …) showing only what
   each lamp supports.

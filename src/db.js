@@ -71,6 +71,17 @@ db.exec(`
     disabled_at TEXT DEFAULT (datetime('now')),
     restored_at TEXT
   );
+
+  -- A switch's rules and resourcelink (JSON) as they were before we wrote to
+  -- them, for undo. Never pruned.
+  CREATE TABLE IF NOT EXISTS switch_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id TEXT NOT NULL,
+    device_name TEXT,
+    data TEXT NOT NULL,
+    reason TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
 `);
 
 const existingAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();

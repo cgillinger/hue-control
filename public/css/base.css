@@ -139,6 +139,7 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: none; b
    larger screens. */
 .card-grid { display: grid; gap: 14px; align-items: start;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.card-grid > .card { margin-top: 0; }
 
 /* ---- room overview cards -------------------------------------------------- */
 .room-card { cursor: pointer; gap: 12px; }
@@ -158,7 +159,8 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: none; b
   background: color-mix(in srgb, var(--bg) 82%, transparent);
   backdrop-filter: blur(14px); border-top: 1px solid var(--line); }
 .nav-btn { display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 6px 14px; border-radius: var(--r-sm); color: var(--text-dim); min-width: 64px;
+  padding: 6px 8px; border-radius: var(--r-sm); color: var(--text-dim);
+  flex: 0 1 76px; min-width: 0; white-space: nowrap;
   transition: color 0.2s, background 0.2s; }
 .nav-btn .nav-ic { font-size: 1.2rem; line-height: 1; }
 .nav-btn .nav-lbl { font-size: 0.68rem; }
@@ -203,6 +205,26 @@ select.input { appearance: none; background-image:
 /* ---- sunrise arc ---------------------------------------------------------- */
 .arc-wrap { margin: 2px 0; }
 .arc { width: 100%; height: 64px; display: block; }
+
+/* ---- wall switches -------------------------------------------------------- */
+.icon-btn { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid var(--line); }
+.tap-pic { display: block; width: 100%; max-width: 248px; margin: 0 auto;
+  filter: drop-shadow(0 14px 22px color-mix(in srgb, var(--accent) 30%, transparent)); }
+.tap-face { fill: var(--surface-hi); stroke: var(--line); stroke-width: 1.5; transition: fill 0.2s; }
+.tap-btn { cursor: pointer; }
+.tap-btn circle.dot-mark { fill: var(--text-dim); pointer-events: none; }
+.tap-btn:hover .tap-face { fill: color-mix(in srgb, var(--accent) 16%, var(--surface-hi)); }
+.tap-btn.on .tap-face { fill: color-mix(in srgb, var(--accent) 38%, var(--surface-hi)); stroke: var(--accent); }
+.tap-btn.on circle.dot-mark { fill: var(--text); }
+.tap-btn:focus-visible { outline: none; }
+.tap-btn:focus-visible .tap-face { stroke: var(--text); stroke-width: 3; }
+.tap-line { display: block; width: 100%; min-height: 44px; text-align: left; padding: 8px 10px;
+  border-radius: var(--r-sm); border: 1px solid transparent; }
+.tap-line.on { border-color: var(--accent); }
+.wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.wrap .chip { min-height: 44px; }
+.chip small { display: block; font-size: 0.7rem; opacity: 0.75; }
+.btn:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
 
 /* ---- misc ----------------------------------------------------------------- */
 .center-screen { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }

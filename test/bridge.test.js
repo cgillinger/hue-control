@@ -54,3 +54,13 @@ test('an unreachable bridge fails as UNREACHABLE', { timeout: 20000 }, async () 
   });
   await assert.rejects(bridge.getRooms(), (e) => e.code === 'UNREACHABLE');
 });
+
+test('a v1 POST that timed out is not sent again', async () => {
+  let calls = 0;
+  client.v1 = async () => {
+    calls++;
+    throw new Error('Timeout mot bryggan');
+  };
+  await assert.rejects(bridge.apiV1('POST', '/rules', {}), (e) => e.code === 'UNREACHABLE');
+  assert.equal(calls, 1);
+});

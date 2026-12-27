@@ -17,6 +17,7 @@ const authRoutes = require('./src/routes/auth');
 const userRoutes = require('./src/routes/users');
 const hueRoutes = require('./src/routes/hue');
 const scheduleRoutes = require('./src/routes/schedules');
+const switchRoutes = require('./src/routes/switches');
 const scheduler = require('./src/scheduler');
 const db = require('./src/db');
 
@@ -44,6 +45,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/hue', hueRoutes);
 app.use('/api/schedules', scheduleRoutes);
+app.use('/api/switches', switchRoutes);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Finns inte' }));
 
 // Static PWA frontend, with an SPA fallback for page navigations only (so a
