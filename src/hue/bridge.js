@@ -187,11 +187,11 @@ const setGroupedLight = (id, state) => api('PUT', `/grouped_light/${id}`, state)
 const setLight = (id, state) => api('PUT', `/light/${id}`, state);
 
 // Native bridge routines/automations (created by the Hue app or accessories).
-// CLIP v2 also documents creating them with an ordinary app key; we only read
-// them and toggle them on/off.
+// We read them, toggle them, and take a removed lamp out of them (lamps.js).
 const getBehaviors = () => api('GET', '/behavior_instance');
 const setBehaviorEnabled = (id, enabled) =>
   api('PUT', `/behavior_instance/${id}`, { enabled: !!enabled });
+const setBehaviorConfig = (id, configuration) => api('PUT', `/behavior_instance/${id}`, { configuration });
 
 // Deep-scan a behavior's configuration for resource references of given rtypes.
 function collectRids(node, rtypes, out) {
@@ -280,6 +280,7 @@ module.exports = {
   setLight,
   getBehaviors,
   setBehaviorEnabled,
+  setBehaviorConfig,
   behaviorsForRoom,
   isDeviceTriggered,
   roomReach,

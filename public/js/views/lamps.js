@@ -134,6 +134,9 @@ function lampRow(lamp, onRemoved) {
     const lines = [`Ta bort "${lamp.name}" (${lamp.serial}) från bryggan?`];
     if (lamp.reachable) lines.push('Lampan har kontakt och fungerar just nu.');
     if (lamp.usedBy.length) lines.push(`Den försvinner också ur ${lamp.usedBy.join(', ')}.`);
+    if (lamp.endsRoutines.length) {
+      lines.push(`OBS: ${lamp.endsRoutines.join(', ')} tas bort helt, eftersom rutinen inte klarar sig utan lampan.`);
+    }
     lines.push('Det går inte att ångra, men lampan kan läggas till igen med serienumret.');
     if (!confirm(lines.join('\n\n'))) return;
     remove.disabled = true;

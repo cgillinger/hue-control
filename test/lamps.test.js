@@ -35,6 +35,7 @@ test.beforeEach(() => {
     const [, type, id] = path.split('/');
     if (method === 'GET') return ok(home[type]);
     writes.push({ method, path, body });
+    if (type === 'behavior_instance') home[type].find((b) => b.id === id).configuration = body.configuration;
     if (type === 'light') home.light.find((l) => l.id === id).on = body.on;
     if (type === 'room') home.room.find((r) => r.id === id).children = body.children;
     if (type === 'device') home.device.find((d) => d.id === id).metadata.name = body.metadata.name;
@@ -92,6 +93,34 @@ test('removing deletes that lamp only; switches and unknown ids are refused', as
   await assert.rejects(lamps.remove('dev-switch'), (e) => e.code === 'NOT_FOUND');
   await assert.rejects(lamps.remove('nope'), (e) => e.code === 'NOT_FOUND');
   assert.equal(writes.length, 1);
+});
+
+const items = (...ids) => ids.map((rid) => ({ rid, rtype: 'light' }));
+const routine = (id, ...where) => home.behavior_instance.push({ id, metadata: { name: id }, configuration: { when: 8, where } });
+
+test('a removed lamp is first taken out of routines, which keep their other lamps', async () => {
+  const group = { rid: 'room1', rtype: 'room' };
+  routine('Morgon', { group, items: items('light1', 'light2') });
+  routine('Två rum', { group, items: items('light1') }, { group: { rid: 'room2', rtype: 'room' } });
+  routine('Annan', { group, items: items('light2') });
+  routine('Ensam', { group, items: items('light1') });
+  const a = (await lamps.list()).find((l) => l.id === 'dev1');
+  assert.deepEqual(a.usedBy, ['scenen Mys (Köket)', 'rutinen Morgon', 'rutinen Två rum']);
+  assert.deepEqual(a.endsRoutines, ['Ensam']);
+
+  await lamps.remove('dev1');
+  assert.deepEqual(writes, [
+    { method: 'PUT', path: '/behavior_instance/Morgon', body: { configuration: { when: 8, where: [{ group, items: items('light2') }] } } },
+    { method: 'PUT', path: '/behavior_instance/Två rum', body: { configuration: { when: 8, where: [{ group: { rid: 'room2', rtype: 'room' } }] } } },
+    { method: 'DELETE', path: '/lights/1', body: undefined }]);
+});
+
+test('if a routine cannot be changed the lamp stays', async () => {
+  routine('Morgon', { group: { rid: 'room1', rtype: 'room' }, items: items('light1', 'light2') });
+  const plain = client.clip;
+  client.clip = async (ip, key, path, o = {}) => (o.method === 'PUT' ? { status: 400, body: { errors: [{ description: 'nej' }] } } : plain(ip, key, path, o));
+  await assert.rejects(lamps.remove('dev1'), /nej/);
+  assert.equal(writes.length, 0);
 });
 
 const states = () => writes.map((w) => w.body.on.on);
