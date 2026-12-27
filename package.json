@@ -4,17 +4,16 @@
   "description": "Local Philips Hue control app",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "dependencies": {
     "better-sqlite3": "^9.6.0",
     "bonjour-service": "^1.2.1",
     "cookie-parser": "^1.4.7",
-    "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "helmet": "^8.0.0",
-    "jsonwebtoken": "^9.0.2",
-    "node-cron": "^3.0.3"
+    "jsonwebtoken": "^9.0.2"
   }
 }

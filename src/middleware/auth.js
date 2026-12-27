@@ -1,16 +1,26 @@
 const jwt = require('jsonwebtoken');
+const db = require('../db');
 
+// The token only proves who signed in. Name and role are read from the database
+// on every request, so removing a user or changing their role takes effect at
+// once instead of when the 7-day token expires.
 function authenticate(req, res, next) {
   const token = req.cookies?.hue_token;
   if (!token) {
     return res.status(401).json({ error: 'Inte inloggad' });
   }
+  let claims;
   try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET);
-    next();
+    claims = jwt.verify(token, process.env.JWT_SECRET);
   } catch {
-    res.status(401).json({ error: 'Ogiltig session' });
+    return res.status(401).json({ error: 'Ogiltig session' });
   }
+  const user = db.prepare('SELECT id, name, role FROM users WHERE id = ?').get(claims.id);
+  if (!user) {
+    return res.status(401).json({ error: 'Ogiltig session' });
+  }
+  req.user = user;
+  next();
 }
 
 function requireAdmin(req, res, next) {

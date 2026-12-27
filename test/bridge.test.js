@@ -1,0 +1,56 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+require('./helpers').useTempDb();
+
+const db = require('../src/db');
+const client = require('../src/hue/client');
+const bridge = require('../src/hue/bridge');
+
+db.prepare("INSERT INTO bridge (id, bridgeid, ip, app_key) VALUES (1, 'abc', '192.0.2.1', 'key')").run();
+
+function stub({ clip, probe }) {
+  const seen = { clip: [], probe: [] };
+  client.clip = async (ip, key, path, opts) => {
+    seen.clip.push({ ip, path, method: opts?.method });
+    return clip(seen.clip.length, ip);
+  };
+  client.probe = async (ip) => {
+    seen.probe.push(ip);
+    return probe ? probe(ip) : null;
+  };
+  return seen;
+}
+
+test('a normal call goes straight to the stored address, with no probe first', async () => {
+  const seen = stub({ clip: () => ({ status: 200, body: { data: [{ id: 'r1' }] } }) });
+  assert.deepEqual(await bridge.getRooms(), [{ id: 'r1' }]);
+  assert.equal(seen.clip.length, 1);
+  assert.equal(seen.probe.length, 0);
+});
+
+test('a busy bridge (429/503) is retried', async () => {
+  const seen = stub({
+    clip: (n) => (n < 3 ? { status: n === 1 ? 429 : 503, body: null } : { status: 200, body: { data: [] } }),
+  });
+  await bridge.setGroupedLight('g1', { on: { on: true } });
+  assert.equal(seen.clip.length, 3);
+});
+
+test('a bridge error is reported with its description', async () => {
+  stub({ clip: () => ({ status: 400, body: { errors: [{ description: 'invalid value' }] } }) });
+  await assert.rejects(bridge.setLight('l1', { on: { on: true } }), /invalid value/);
+});
+
+test('a rejected key is UNAUTHORIZED once the address is confirmed to be our bridge', async () => {
+  stub({ clip: () => ({ status: 403, body: null }), probe: () => ({ bridgeid: 'abc' }) });
+  await assert.rejects(bridge.getRooms(), (e) => e.code === 'UNAUTHORIZED');
+});
+
+test('an unreachable bridge fails as UNREACHABLE', { timeout: 20000 }, async () => {
+  stub({
+    clip: () => {
+      throw Object.assign(new Error('connect EHOSTUNREACH'), { code: 'EHOSTUNREACH' });
+    },
+  });
+  await assert.rejects(bridge.getRooms(), (e) => e.code === 'UNREACHABLE');
+});

@@ -1,7 +1,9 @@
+const crypto = require('crypto');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 const { authenticate } = require('../middleware/auth');
+const guard = require('../loginGuard');
 
 const router = express.Router();
 
@@ -11,16 +13,34 @@ const COOKIE_OPTIONS = {
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };
 
+// Constant-time comparison, so the response time does not leak how much of a
+// PIN was right.
+function samePin(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
 router.post('/login', (req, res) => {
-  const { name, pin } = req.body;
-  if (!name || !pin) {
+  const { name, pin } = req.body || {};
+  if (typeof name !== 'string' || typeof pin !== 'string' || !name || !pin) {
     return res.status(400).json({ error: 'Namn och PIN krävs' });
   }
 
+  const wait = guard.lockedFor(name, req.ip);
+  if (wait) {
+    const minutes = Math.ceil(wait / 60000);
+    return res
+      .status(429)
+      .json({ error: `För många felaktiga försök. Försök igen om ${minutes} min.`, code: 'LOCKED' });
+  }
+
   const user = db.prepare('SELECT id, name, pin, role FROM users WHERE name = ?').get(name);
-  if (!user || user.pin !== pin) {
+  if (!user || !samePin(user.pin, pin)) {
+    guard.recordFailure(name, req.ip);
     return res.status(401).json({ error: 'Fel namn eller PIN' });
   }
+  guard.recordSuccess(name, req.ip);
 
   const payload = { id: user.id, name: user.name, role: user.role };
   const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '7d' });

@@ -30,14 +30,39 @@ function isPaired() {
   return !!(b && b.app_key);
 }
 
+function bridgeError(code, message) {
+  const e = new Error(message);
+  e.code = code;
+  return e;
+}
+
+// Discovery is slow (mDNS wait + a rate-limited cloud broker), so concurrent
+// callers share one run, and after a miss we do not look again for a while.
+const REDISCOVER_COOLDOWN_MS = 30 * 1000;
+let discovering = null;
+let lastMiss = 0;
+
+async function rediscover(bridgeid) {
+  if (Date.now() - lastMiss < REDISCOVER_COOLDOWN_MS) return null;
+  if (!discovering) {
+    discovering = discover().finally(() => {
+      discovering = null;
+    });
+  }
+  const match = (await discovering).find((b) => b.id === bridgeid);
+  // Confirm the address really is our bridge before the app key is sent there.
+  const hit = match ? await client.probe(match.ip) : null;
+  if (!hit || hit.bridgeid !== bridgeid) {
+    lastMiss = Date.now();
+    return null;
+  }
+  return match;
+}
+
 // Return a reachable bridge row, transparently healing a changed IP.
 async function resolve() {
   const stored = getStored();
-  if (!stored) {
-    const e = new Error('Ingen brygga är ihopparad ännu');
-    e.code = 'NO_BRIDGE';
-    throw e;
-  }
+  if (!stored) throw bridgeError('NO_BRIDGE', 'Ingen brygga är ihopparad ännu');
 
   // Fast path: the stored IP still answers and is the right bridge.
   const hit = await client.probe(stored.ip);
@@ -47,24 +72,53 @@ async function resolve() {
   }
 
   // IP likely changed — re-discover on the LAN and match by stable bridgeid.
-  const match = (await discover()).find((b) => b.id === stored.bridgeid);
+  const match = await rediscover(stored.bridgeid);
   if (match) {
-    if (match.ip !== stored.ip) touch(match.ip);
+    touch(match.ip);
     return { ...stored, ip: match.ip };
   }
 
-  const e = new Error('Hittar inte bryggan på nätverket');
-  e.code = 'UNREACHABLE';
-  throw e;
+  throw bridgeError('UNREACHABLE', 'Hittar inte bryggan på nätverket');
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// The bridge answers 429/503 when commands arrive faster than it can pass them
+// on to the lamps. Those are worth a short wait and another try.
+const BUSY = new Set([429, 503]);
+const BACKOFF_MS = [300, 1200];
+
+async function send(ip, appKey, method, resourcePath, body) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await client.clip(ip, appKey, resourcePath, { method, body });
+    if (!BUSY.has(res.status) || attempt >= BACKOFF_MS.length) return res;
+    await sleep(BACKOFF_MS[attempt]);
+  }
+}
+
+const refused = (res) => res.status === 401 || res.status === 403;
+
 async function api(method, resourcePath, body) {
-  const b = await resolve();
-  const res = await client.clip(b.ip, b.app_key, resourcePath, { method, body });
-  if (res.status === 401 || res.status === 403) {
-    const e = new Error('Brygg-nyckeln avvisades — para om bryggan');
-    e.code = 'UNAUTHORIZED';
-    throw e;
+  const stored = getStored();
+  if (!stored || !stored.app_key) throw bridgeError('NO_BRIDGE', 'Ingen brygga är ihopparad ännu');
+
+  // Go straight to the last known address. Only when that fails do we spend
+  // time on finding out where the bridge is now.
+  let res;
+  try {
+    res = await send(stored.ip, stored.app_key, method, resourcePath, body);
+  } catch {
+    const b = await resolve();
+    res = await send(b.ip, b.app_key, method, resourcePath, body);
+  }
+  if (refused(res)) {
+    // Another device may have taken over the old address; ask the real bridge
+    // before concluding that the key is no longer valid.
+    const b = await resolve();
+    if (b.ip !== stored.ip) res = await send(b.ip, b.app_key, method, resourcePath, body);
+  }
+  if (refused(res)) {
+    throw bridgeError('UNAUTHORIZED', 'Brygg-nyckeln avvisades — para om bryggan');
   }
   if (res.status >= 400) {
     const detail = res.body?.errors?.[0]?.description || `HTTP ${res.status}`;

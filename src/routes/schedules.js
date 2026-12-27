@@ -5,9 +5,14 @@ const { canAccessRoom } = require('../access');
 const { sanitizeAction } = require('../hue/state');
 const coexistence = require('../coexistence');
 const scheduler = require('../scheduler');
+const { wrap } = require('../async');
 
 const router = express.Router();
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const NAME_MAX = 80;
+
+const cleanName = (v) => (typeof v === 'string' ? v.trim().slice(0, NAME_MAX) : '');
+const isId = (v) => typeof v === 'string' && v.length > 0 && v.length <= 64;
 
 function attachCoexistence(out, { conflicts, disabled }) {
   if (!conflicts.length) return out;
@@ -56,9 +61,10 @@ router.get('/', authenticate, (req, res) => {
   res.json(rows.map(rowToJson));
 });
 
-router.post('/', authenticate, async (req, res) => {
-  const { name, roomId, time } = req.body || {};
-  if (!name || !roomId || !TIME_RE.test(time || '')) {
+router.post('/', authenticate, wrap(async (req, res) => {
+  const { roomId, time } = req.body || {};
+  const name = cleanName(req.body?.name);
+  if (!name || !isId(roomId) || typeof time !== 'string' || !TIME_RE.test(time)) {
     return res.status(400).json({ error: 'name, roomId och giltig time (HH:MM) krävs' });
   }
   const days = parseDays(req.body.days);
@@ -70,7 +76,12 @@ router.post('/', authenticate, async (req, res) => {
   }
   // Admin may assign the schedule to another user; otherwise it's yours.
   let ownerId = req.user.id;
-  if (req.user.role === 'admin' && Number.isInteger(req.body.userId)) ownerId = req.body.userId;
+  if (req.user.role === 'admin' && Number.isInteger(req.body.userId)) {
+    if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(req.body.userId)) {
+      return res.status(400).json({ error: 'Användaren finns inte' });
+    }
+    ownerId = req.body.userId;
+  }
 
   const info = db
     .prepare(
@@ -87,22 +98,27 @@ router.post('/', authenticate, async (req, res) => {
       req.body.enabled === false ? 0 : 1
     );
   const scheduleId = info.lastInsertRowid;
+  scheduler.skipPassedSlot(scheduleId);
   const disable = req.user.role === 'admin' && req.body.disableBridgeConflicts === true;
   const coex = await coexistence.check(roomId, scheduleId, { disable });
   res.status(201).json(attachCoexistence(rowToJson(getRow(scheduleId)), coex));
-});
+}));
 
-router.put('/:id', authenticate, async (req, res) => {
+router.put('/:id', authenticate, wrap(async (req, res) => {
   const row = getRow(req.params.id);
   if (!row) return res.status(404).json({ error: 'Schemat finns inte' });
   if (!canEdit(req.user, row)) {
     return res.status(403).json({ error: 'Bara ägaren kan ändra det här schemat' });
   }
 
-  const name = req.body.name ?? row.name;
+  const name = req.body.name !== undefined ? cleanName(req.body.name) : row.name;
   const roomId = req.body.roomId ?? row.hue_room_id;
   const time = req.body.time ?? row.time;
-  if (!TIME_RE.test(time)) return res.status(400).json({ error: 'Ogiltig time (HH:MM)' });
+  if (!name) return res.status(400).json({ error: 'name krävs' });
+  if (!isId(roomId)) return res.status(400).json({ error: 'Ogiltigt roomId' });
+  if (typeof time !== 'string' || !TIME_RE.test(time)) {
+    return res.status(400).json({ error: 'Ogiltig time (HH:MM)' });
+  }
 
   const days = req.body.days !== undefined ? parseDays(req.body.days) : row.days.split(',').map(Number);
   if (!days.length) return res.status(400).json({ error: 'days måste vara minst en veckodag' });
@@ -117,6 +133,11 @@ router.put('/:id', authenticate, async (req, res) => {
   db.prepare(
     'UPDATE schedules SET name = ?, hue_room_id = ?, time = ?, days = ?, action = ?, enabled = ? WHERE id = ?'
   ).run(name, roomId, time, days.join(','), action, enabled, row.id);
+  // A changed time or weekday, or switching the schedule back on, must not make
+  // an occurrence that has already passed fire now.
+  if (time !== row.time || days.join(',') !== row.days || (enabled === 1 && !row.enabled)) {
+    scheduler.skipPassedSlot(row.id);
+  }
 
   // If the schedule moved rooms or was disabled, release any routines it paused
   // so we never leave a sibling routine off for no reason.
@@ -126,9 +147,9 @@ router.put('/:id', authenticate, async (req, res) => {
   const disable = enabled === 1 && req.user.role === 'admin' && req.body.disableBridgeConflicts === true;
   const coex = await coexistence.check(roomId, row.id, { disable });
   res.json(attachCoexistence(rowToJson(getRow(row.id)), coex));
-});
+}));
 
-router.delete('/:id', authenticate, async (req, res) => {
+router.delete('/:id', authenticate, wrap(async (req, res) => {
   const row = getRow(req.params.id);
   if (!row) return res.status(404).json({ error: 'Schemat finns inte' });
   if (!canEdit(req.user, row)) {
@@ -138,10 +159,10 @@ router.delete('/:id', authenticate, async (req, res) => {
   await coexistence.restoreForSchedule(row.id);
   db.prepare('DELETE FROM schedules WHERE id = ?').run(row.id);
   res.json({ ok: true });
-});
+}));
 
 // Test-run a schedule immediately (e.g. preview a sunrise).
-router.post('/:id/run', authenticate, async (req, res) => {
+router.post('/:id/run', authenticate, wrap(async (req, res) => {
   const row = getRow(req.params.id);
   if (!row) return res.status(404).json({ error: 'Schemat finns inte' });
   if (!canEdit(req.user, row)) {
@@ -153,6 +174,6 @@ router.post('/:id/run', authenticate, async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message, code: err.code });
   }
-});
+}));
 
 module.exports = router;

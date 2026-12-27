@@ -5,7 +5,13 @@ const https = require('https');
 // The bridge serves the CLIP API v2 over HTTPS only, presenting a self-signed
 // certificate (CN = bridge id). Since we always connect to a known bridge by IP
 // on the trusted LAN, we skip CA validation rather than pinning the Hue root CA.
-function request(ip, { method = 'GET', path, headers = {}, body, timeout = 5000 } = {}) {
+//
+// Connections are kept alive and reused: a TLS handshake is by far the slowest
+// part of a call to the bridge, and it only serves a few connections at a time.
+const agent = new https.Agent({ keepAlive: true, maxSockets: 3, rejectUnauthorized: false });
+
+function request(ip, opts = {}) {
+  const { method = 'GET', path, headers = {}, body, timeout = 5000, retried = false } = opts;
   return new Promise((resolve, reject) => {
     const data = body ? JSON.stringify(body) : null;
     const req = https.request(
@@ -14,7 +20,7 @@ function request(ip, { method = 'GET', path, headers = {}, body, timeout = 5000 
         port: 443,
         method,
         path,
-        rejectUnauthorized: false,
+        agent,
         headers: {
           'Content-Type': 'application/json',
           ...headers,
@@ -37,7 +43,13 @@ function request(ip, { method = 'GET', path, headers = {}, body, timeout = 5000 
       }
     );
     req.on('timeout', () => req.destroy(new Error('Timeout mot bryggan')));
-    req.on('error', reject);
+    req.on('error', (err) => {
+      // The bridge may have closed an idle kept-alive socket just as we reused
+      // it. Nothing was processed, so one retry on a fresh socket is safe.
+      const stale = req.reusedSocket && (err.code === 'ECONNRESET' || err.code === 'EPIPE');
+      if (stale && !retried) return resolve(request(ip, { ...opts, retried: true }));
+      reject(err);
+    });
     if (data) req.write(data);
     req.end();
   });

@@ -14,6 +14,10 @@ async function req(method, path, body) {
   } catch {
     /* empty body */
   }
+  if (res.status === 401 && !path.startsWith('/auth/')) {
+    // The session ended (expired, or the user was removed): back to sign-in.
+    location.reload();
+  }
   if (!res.ok) {
     const err = new Error(data?.error || `Något gick fel (${res.status})`);
     err.status = res.status;

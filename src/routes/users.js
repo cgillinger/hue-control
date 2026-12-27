@@ -1,6 +1,8 @@
 const express = require('express');
 const db = require('../db');
 const { authenticate, requireAdmin } = require('../middleware/auth');
+const coexistence = require('../coexistence');
+const { wrap } = require('../async');
 
 const router = express.Router();
 
@@ -39,8 +41,10 @@ router.get('/', (req, res) => {
 
 router.post('/', (req, res) => {
   const { name, pin, role = 'child' } = req.body || {};
-  if (!name || !String(name).trim()) return res.status(400).json({ error: 'name krävs' });
-  if (!PIN_RE.test(pin || '')) return res.status(400).json({ error: 'pin måste vara 4–8 siffror' });
+  if (typeof name !== 'string' || !name.trim()) return res.status(400).json({ error: 'name krävs' });
+  if (typeof pin !== 'string' || !PIN_RE.test(pin)) {
+    return res.status(400).json({ error: 'pin måste vara 4–8 siffror' });
+  }
   if (!ROLES.has(role)) return res.status(400).json({ error: 'role måste vara admin eller child' });
   if (db.prepare('SELECT 1 FROM users WHERE name = ?').get(String(name).trim())) {
     return res.status(409).json({ error: 'Namnet är upptaget' });
@@ -56,11 +60,12 @@ router.put('/:id', (req, res) => {
   const u = getUser(req.params.id);
   if (!u) return res.status(404).json({ error: 'Användaren finns inte' });
 
-  const name = String(req.body.name ?? u.name).trim();
+  const rawName = req.body.name ?? u.name;
+  const name = typeof rawName === 'string' ? rawName.trim() : '';
   const role = req.body.role ?? u.role;
   if (!name) return res.status(400).json({ error: 'name krävs' });
   if (!ROLES.has(role)) return res.status(400).json({ error: 'role måste vara admin eller child' });
-  if (req.body.pin !== undefined && !PIN_RE.test(req.body.pin)) {
+  if (req.body.pin !== undefined && (typeof req.body.pin !== 'string' || !PIN_RE.test(req.body.pin))) {
     return res.status(400).json({ error: 'pin måste vara 4–8 siffror' });
   }
   if (name !== u.name && db.prepare('SELECT 1 FROM users WHERE name = ? AND id != ?').get(name, u.id)) {
@@ -76,17 +81,20 @@ router.put('/:id', (req, res) => {
   res.json(userJson(getUser(u.id)));
 });
 
-router.delete('/:id', (req, res) => {
+router.delete('/:id', wrap(async (req, res) => {
   const u = getUser(req.params.id);
   if (!u) return res.status(404).json({ error: 'Användaren finns inte' });
   if (u.id === req.user.id) return res.status(409).json({ error: 'Du kan inte ta bort dig själv' });
   if (u.role === 'admin' && adminCount(u.id) === 0) {
     return res.status(409).json({ error: 'Kan inte ta bort den sista administratören' });
   }
-  // FK cascades remove the user's room assignments and schedules.
+  // The user's schedules go with them (FK cascade), so first hand back any
+  // bridge routines those schedules had paused.
+  const owned = db.prepare('SELECT id FROM schedules WHERE user_id = ?').all(u.id);
+  for (const { id } of owned) await coexistence.restoreForSchedule(id);
   db.prepare('DELETE FROM users WHERE id = ?').run(u.id);
   res.json({ ok: true });
-});
+}));
 
 // Dedicated room-assignment endpoints (alternative to passing rooms on create/update).
 router.get('/:id/rooms', (req, res) => {
