@@ -18,6 +18,8 @@ const userRoutes = require('./src/routes/users');
 const hueRoutes = require('./src/routes/hue');
 const scheduleRoutes = require('./src/routes/schedules');
 const switchRoutes = require('./src/routes/switches');
+const lampRoutes = require('./src/routes/lamps');
+const finder = require('./src/finder');
 const scheduler = require('./src/scheduler');
 const db = require('./src/db');
 
@@ -46,6 +48,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/hue', hueRoutes);
 app.use('/api/schedules', scheduleRoutes);
 app.use('/api/switches', switchRoutes);
+app.use('/api/lamps', lampRoutes);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Finns inte' }));
 
 // Static PWA frontend, with an SPA fallback for page navigations only (so a
@@ -76,13 +79,14 @@ const server = app.listen(PORT, () => {
   scheduler.start();
 });
 
-function shutdown() {
+async function shutdown() {
+  setTimeout(() => process.exit(0), 5000).unref(); // open keep-alive connections
   scheduler.stop();
+  await finder.stopAll(); // do not leave a lamp in the wrong state
   server.close(() => {
     db.close();
     process.exit(0);
   });
-  setTimeout(() => process.exit(0), 5000).unref(); // open keep-alive connections
 }
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);

@@ -104,3 +104,14 @@ test('repeated wrong PINs lock the account, even for the right PIN', async () =>
   assert.equal((await login('Locked', '4321')).status, 429);
   assert.equal((await login('admin', '0000')).status, 200); // others are unaffected
 });
+
+test('lamps are managed by admins only', async () => {
+  assert.equal((await call('GET', '/api/lamps', undefined, { auth: false })).status, 401);
+  await call('POST', '/api/users', { name: 'Kid', pin: '1234', role: 'child' });
+  const kid = (await login('Kid', '1234')).cookie;
+  for (const [method, url] of [['GET', '/api/lamps'], ['POST', '/api/lamps'], ['DELETE', '/api/lamps/x']]) {
+    assert.equal((await fetch(base + url, { method, headers: { Cookie: kid } })).status, 403);
+  }
+  assert.equal((await call('POST', '/api/lamps', { serial: 'nope', name: 'x' })).status, 400);
+  assert.equal((await call('GET', '/api/lamps')).status, 409); // no bridge paired
+});

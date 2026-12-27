@@ -8,6 +8,7 @@ const { buildState } = require('../hue/state');
 const coexistence = require('../coexistence');
 const { wrap } = require('../async');
 const { sendErr } = require('../sendErr');
+const finder = require('../finder');
 
 const router = express.Router();
 
@@ -108,6 +109,7 @@ router.put('/rooms/:id', authenticate, wrap(async (req, res) => {
     if (!room) return res.status(404).json({ error: 'Rummet finns inte' });
     const groupId = bridge.roomGroupedLightId(room);
     if (!groupId) return res.status(409).json({ error: 'Rummet saknar styrbara lampor' });
+    await finder.yieldAll();
     await bridge.setGroupedLight(groupId, state);
     res.json({ ok: true });
   } catch (err) {
@@ -155,10 +157,41 @@ router.get('/rooms/:id/lights', authenticate, wrap(async (req, res) => {
         on: l.on?.on,
         brightness: l.dimming?.brightness,
         hasColor: !!l.color,
+        plug: l.metadata?.archetype === 'plug',
         reachable: !unreachable.has(l.owner?.rid),
         effects: l.effects?.effect_values || [],
       }))
     );
+  } catch (err) {
+    sendErr(res, err);
+  }
+}));
+
+const NOT_YOUR_LAMP = 'Du har inte tillgång till den här lampan';
+
+async function mayControl(user, lightId) {
+  if (user.role === 'admin') return true;
+  const roomId = (await bridge.lightRoomMap()).get(lightId);
+  return !!roomId && userOwnsRoom(user.id, roomId);
+}
+
+// Blink a lamp so it can be found in the house; DELETE ends it early.
+router.post('/lights/:id/find', authenticate, wrap(async (req, res) => {
+  try {
+    if (!(await mayControl(req.user, req.params.id))) return res.status(403).json({ error: NOT_YOUR_LAMP });
+    const durationMs = await finder.start(req.params.id);
+    if (!durationMs) return res.status(404).json({ error: 'Lampan finns inte' });
+    res.json({ durationMs });
+  } catch (err) {
+    sendErr(res, err);
+  }
+}));
+
+router.delete('/lights/:id/find', authenticate, wrap(async (req, res) => {
+  try {
+    if (!(await mayControl(req.user, req.params.id))) return res.status(403).json({ error: NOT_YOUR_LAMP });
+    await finder.stop(req.params.id);
+    res.json({ ok: true });
   } catch (err) {
     sendErr(res, err);
   }
@@ -171,12 +204,10 @@ router.put('/lights/:id', authenticate, wrap(async (req, res) => {
   const state = stateFrom(req.body);
   if (!state) return res.status(400).json({ error: NOTHING_TO_SET });
   try {
-    if (req.user.role !== 'admin') {
-      const roomId = (await bridge.lightRoomMap()).get(lightId);
-      if (!roomId || !userOwnsRoom(req.user.id, roomId)) {
-        return res.status(403).json({ error: 'Du har inte tillgång till den här lampan' });
-      }
+    if (!(await mayControl(req.user, lightId))) {
+      return res.status(403).json({ error: NOT_YOUR_LAMP });
     }
+    await finder.yieldTo(lightId);
     await bridge.setLight(lightId, state);
     res.json({ ok: true });
   } catch (err) {

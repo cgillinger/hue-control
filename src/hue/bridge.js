@@ -172,11 +172,15 @@ const renameDevice = (id, name) => api('PUT', `/device/${id}`, { metadata: { nam
 const getRooms = () => api('GET', '/room');
 const getDevices = () => api('GET', '/device');
 const getLights = () => api('GET', '/light');
+const getScenes = () => api('GET', '/scene');
+const getZigbee = () => api('GET', '/zigbee_connectivity');
+// Replaces the whole list of what is in the room.
+const setRoomChildren = (id, children) => api('PUT', `/room/${id}`, { children });
 
 // Devices the bridge has lost contact with (usually: no mains power). It still
 // reports their last known state, so without this they look perfectly normal.
 async function unreachableDevices() {
-  const list = await api('GET', '/zigbee_connectivity');
+  const list = await getZigbee();
   return new Set(list.filter((z) => z.status !== 'connected').map((z) => z.owner?.rid));
 }
 const setGroupedLight = (id, state) => api('PUT', `/grouped_light/${id}`, state);
@@ -268,6 +272,9 @@ module.exports = {
   getRooms,
   getDevices,
   getLights,
+  getScenes,
+  getZigbee,
+  setRoomChildren,
   unreachableDevices,
   setGroupedLight,
   setLight,

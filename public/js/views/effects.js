@@ -1,5 +1,6 @@
 import { el, toast, debounce } from '../dom.js';
 import { api } from '../api.js';
+import { findButton } from './lamps.js';
 
 // Friendly labels + a vibe colour for each CLIP v2 effect. Pad colours are
 // content (the effect's own mood), intentionally independent of the UI theme.
@@ -47,7 +48,7 @@ function lightCard(light, { sent, recheck }) {
 
   card.append(el('div', { class: 'row between' }, [
     el('h3', { text: light.name || 'Lampa' }),
-    power,
+    el('div', { class: 'row', style: 'gap:8px' }, [findButton(light, sent), power]),
   ]));
   if (lost) {
     card.append(el('div', { class: 'lost-note stack' }, [

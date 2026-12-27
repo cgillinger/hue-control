@@ -1,12 +1,12 @@
 // Service worker: cache the app shell so the PWA opens instantly and works
 // offline on the LAN. API calls always go to the network (never cached).
-const CACHE = 'hue-shell-v7';
+const CACHE = 'hue-shell-v8';
 const SHELL = [
   '/', '/index.html',
   '/css/base.css', '/css/glow.css', '/css/fonts.css',
   '/js/app.js', '/js/dom.js', '/js/api.js', '/js/theme.js', '/js/themes.js',
   '/js/views/login.js', '/js/views/effects.js', '/js/views/schedules.js',
-  '/js/views/users.js', '/js/views/bridge.js', '/js/views/switches.js',
+  '/js/views/users.js', '/js/views/bridge.js', '/js/views/switches.js', '/js/views/lamps.js',
   '/manifest.webmanifest', '/icons/icon.svg',
 ];
 

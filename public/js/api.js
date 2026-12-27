@@ -38,6 +38,15 @@ export const api = {
   roomLights: (id) => req('GET', `/hue/rooms/${id}/lights`),
   setLight: (id, state) => req('PUT', `/hue/lights/${id}`, state),
 
+  findLight: (id) => req('POST', `/hue/lights/${id}/find`),
+  stopFinding: (id) => req('DELETE', `/hue/lights/${id}/find`),
+
+  // lamps on the bridge (admin)
+  lamps: () => req('GET', '/lamps'),
+  addLamp: (lamp) => req('POST', '/lamps', lamp),
+  lampSearch: () => req('GET', '/lamps/search'),
+  removeLamp: (id) => req('DELETE', `/lamps/${id}`),
+
   // schedules
   schedules: () => req('GET', '/schedules'),
   createSchedule: (s) => req('POST', '/schedules', s),

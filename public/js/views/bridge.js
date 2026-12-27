@@ -1,5 +1,6 @@
 import { el, toast } from '../dom.js';
 import { api } from '../api.js';
+import { lampsCard } from './lamps.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -82,6 +83,7 @@ export function bridgeView() {
       const parts = [statusCard(status, status.paired ? null : pairButton(refresh))];
 
       if (status.paired) {
+        parts.push(lampsCard());
         // Bridge routines
         try {
           const behaviors = await api.behaviors();
