@@ -64,3 +64,14 @@ test('a v1 POST that timed out is not sent again', async () => {
   await assert.rejects(bridge.apiV1('POST', '/rules', {}), (e) => e.code === 'UNREACHABLE');
   assert.equal(calls, 1);
 });
+
+test('devices without contact are reported as unreachable', async () => {
+  client.clip = async () => ({
+    status: 200,
+    body: { data: [
+      { owner: { rid: 'dev-a' }, status: 'connected' },
+      { owner: { rid: 'dev-b' }, status: 'connectivity_issue' },
+    ] },
+  });
+  assert.deepEqual([...(await bridge.unreachableDevices())], ['dev-b']);
+});

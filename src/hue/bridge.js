@@ -172,6 +172,13 @@ const renameDevice = (id, name) => api('PUT', `/device/${id}`, { metadata: { nam
 const getRooms = () => api('GET', '/room');
 const getDevices = () => api('GET', '/device');
 const getLights = () => api('GET', '/light');
+
+// Devices the bridge has lost contact with (usually: no mains power). It still
+// reports their last known state, so without this they look perfectly normal.
+async function unreachableDevices() {
+  const list = await api('GET', '/zigbee_connectivity');
+  return new Set(list.filter((z) => z.status !== 'connected').map((z) => z.owner?.rid));
+}
 const setGroupedLight = (id, state) => api('PUT', `/grouped_light/${id}`, state);
 const setLight = (id, state) => api('PUT', `/light/${id}`, state);
 
@@ -249,6 +256,7 @@ module.exports = {
   getRooms,
   getDevices,
   getLights,
+  unreachableDevices,
   setGroupedLight,
   setLight,
   getBehaviors,

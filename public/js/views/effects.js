@@ -39,6 +39,10 @@ function lightCard(light) {
     el('h3', { text: light.name || 'Lampa' }),
     power,
   ]));
+  if (light.reachable === false) {
+    card.append(el('div', { class: 'dim', text:
+      'Bryggan når inte lampan. Kontrollera att den har ström, till exempel att väggströmbrytaren är på.' }));
+  }
 
   if (typeof light.brightness === 'number') {
     const slider = el('input', {

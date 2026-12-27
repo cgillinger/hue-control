@@ -140,7 +140,11 @@ router.get('/rooms/:id/lights', authenticate, wrap(async (req, res) => {
     return res.status(403).json({ error: 'Du har inte tillgång till det här rummet' });
   }
   try {
-    const [lights, map] = await Promise.all([bridge.getLights(), bridge.lightRoomMap()]);
+    const [lights, map, unreachable] = await Promise.all([
+      bridge.getLights(),
+      bridge.lightRoomMap(),
+      bridge.unreachableDevices().catch(() => new Set()), // a hint only; never block the view
+    ]);
     const inRoom = lights.filter((l) => map.get(l.id) === req.params.id);
     res.json(
       inRoom.map((l) => ({
@@ -149,6 +153,7 @@ router.get('/rooms/:id/lights', authenticate, wrap(async (req, res) => {
         on: l.on?.on,
         brightness: l.dimming?.brightness,
         hasColor: !!l.color,
+        reachable: !unreachable.has(l.owner?.rid),
         effects: l.effects?.effect_values || [],
       }))
     );
