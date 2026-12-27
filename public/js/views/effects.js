@@ -17,31 +17,47 @@ const EFFECT_META = {
   underwater: { label: 'Under vattnet', c: '#28c2ff', icon: '🌊' },
 };
 
-function lightCard(light) {
-  const card = el('div', { class: 'card stack light' });
+const lostBadge = (text) => el('span', { class: 'tag tag-lost', text: `⚠ ${text}` });
+
+// `sent` is called after every command, `recheck` asks the bridge again now.
+function lightCard(light, { sent, recheck }) {
+  const lost = light.reachable === false;
+  const card = el('div', { class: 'card stack light' + (lost ? ' lost' : '') });
+  // The bridge only knows the last state of a lamp it has lost, so say that.
+  const label = (on) => (lost ? 'Senast ' : '') + (on ? (lost ? 'på' : 'På') : (lost ? 'av' : 'Av'));
 
   const power = el('button', {
     class: 'btn btn-sm' + (light.on ? ' btn-primary' : ''),
-    text: light.on ? 'På' : 'Av',
+    text: label(light.on),
+    'aria-pressed': String(!!light.on),
   });
   power.addEventListener('click', async () => {
     const next = !power.classList.contains('btn-primary');
     try {
       await api.setLight(light.id, { on: next });
       power.classList.toggle('btn-primary', next);
-      power.textContent = next ? 'På' : 'Av';
+      power.textContent = label(next);
+      power.setAttribute('aria-pressed', String(next));
+      if (lost) toast('Bryggan når inte lampan, så den kanske inte reagerar', true);
     } catch (e) {
       toast(e.message, true);
     }
+    sent();
   });
 
   card.append(el('div', { class: 'row between' }, [
     el('h3', { text: light.name || 'Lampa' }),
     power,
   ]));
-  if (light.reachable === false) {
-    card.append(el('div', { class: 'dim', text:
-      'Bryggan når inte lampan. Kontrollera att den har ström, till exempel att väggströmbrytaren är på.' }));
+  if (lost) {
+    card.append(el('div', { class: 'lost-note stack' }, [
+      lostBadge('Nås inte'),
+      el('div', { text: 'Lampan svarar inte. Kontrollera att den har ström, till exempel att väggströmbrytaren är på.' }),
+      el('button', { class: 'btn btn-sm', text: 'Kontrollera igen', onclick: (e) => {
+        e.currentTarget.disabled = true;
+        recheck();
+      } }),
+    ]));
   }
 
   if (typeof light.brightness === 'number') {
@@ -50,7 +66,7 @@ function lightCard(light) {
       'aria-label': `Ljusstyrka ${light.name || ''}`,
     });
     const push = debounce((v) => {
-      api.setLight(light.id, { on: true, brightness: v }).catch((e) => toast(e.message, true));
+      api.setLight(light.id, { on: true, brightness: v }).catch((e) => toast(e.message, true)).then(sent);
     }, 220);
     slider.addEventListener('input', () => push(Number(slider.value)));
     card.append(slider);
@@ -70,6 +86,7 @@ function lightCard(light) {
         pad.classList.add('on');
         try { await api.setLight(light.id, { on: true, effect: eff }); }
         catch (e) { toast(e.message, true); }
+        sent();
       });
       grid.append(pad);
     }
@@ -103,8 +120,39 @@ export function effectsView() {
     detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
     try {
       const lights = await api.roomLights(room.id);
+      const cards = new Map();
+      card.showReach(lights);
+
+      // The bridge often notices a dead lamp only once a command to it fails,
+      // so look again after each one. Only cards whose contact changed (or all,
+      // when asked for) are redrawn, to leave a slider in use alone.
+      const check = async (all) => {
+        if (openId !== room.id || !detail.isConnected) return;
+        try {
+          const now = await api.roomLights(room.id);
+          if (openId !== room.id) return;
+          card.showReach(now);
+          for (const l of now) {
+            const old = cards.get(l.id);
+            if (!old || (!all && old.reachable === l.reachable)) continue;
+            draw(l, old.node);
+          }
+          if (all) toast(now.some((l) => l.reachable === false) ? 'Alla lampor nås inte än' : 'Alla lampor nås');
+        } catch (e) {
+          toast(e.message, true);
+          if (all) for (const c of cards.values()) c.node.querySelectorAll('button').forEach((b) => (b.disabled = false));
+        }
+      };
+      const hooks = { sent: debounce(() => check(false), 2500), recheck: () => check(true) };
+      function draw(l, replace) {
+        const node = lightCard(l, hooks);
+        cards.set(l.id, { node, reachable: l.reachable });
+        replace?.replaceWith(node);
+        return node;
+      }
+
       const body = lights.length
-        ? el('div', { class: 'card-grid' }, lights.map(lightCard))
+        ? el('div', { class: 'card-grid' }, lights.map((l) => draw(l)))
         : el('div', { class: 'card dim', text: 'Inga styrbara lampor i rummet.' });
       detail.replaceChildren(
         el('div', { class: 'subhead' }, [el('h2', { text: room.name || 'Rum' }), el('span', { class: 'eyebrow', text: `${lights.length} lampor` })]),
@@ -129,8 +177,19 @@ export function effectsView() {
     on.addEventListener('click', quick({ on: true }, on));
     off.addEventListener('click', quick({ on: false }, off));
 
+    const reach = el('div');
+    const showReach = (lost, total) => {
+      reach.replaceChildren(...(lost ? [lostBadge(lost === total
+        ? (total === 1 ? 'Lampan nås inte' : 'Ingen lampa nås')
+        : `${lost} av ${total} lampor nås inte`)] : []));
+      reach.hidden = !lost;
+    };
+    showReach(room.unreachable, room.lights);
+    card.showReach = (lights) => showReach(lights.filter((l) => l.reachable === false).length, lights.length);
+
     card.append(
       el('h3', { text: room.name || 'Rum' }),
+      reach,
       el('div', { class: 'room-meta dim', text: 'Tryck för effekter & ljus' }),
       el('div', { class: 'room-actions' }, [on, off])
     );

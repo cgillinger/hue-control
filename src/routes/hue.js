@@ -80,11 +80,13 @@ router.get('/rooms', authenticate, wrap(async (req, res) => {
     if (req.user.role !== 'admin') {
       rooms = rooms.filter((r) => userOwnsRoom(req.user.id, r.id));
     }
+    const reach = await bridge.roomReach(rooms).catch(() => new Map()); // a hint only
     res.json(
       rooms.map((r) => ({
         id: r.id,
         name: r.metadata?.name,
         groupedLightId: bridge.roomGroupedLightId(r),
+        ...reach.get(r.id),
       }))
     );
   } catch (err) {

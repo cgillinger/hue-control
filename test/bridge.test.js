@@ -75,3 +75,21 @@ test('devices without contact are reported as unreachable', async () => {
   });
   assert.deepEqual([...(await bridge.unreachableDevices())], ['dev-b']);
 });
+
+test('rooms count their lamps and the ones out of contact, ignoring switches', async () => {
+  const data = {
+    '/device': [
+      { id: 'dev-a', services: [{ rtype: 'light' }] },
+      { id: 'dev-b', services: [{ rtype: 'light' }] },
+      { id: 'dev-switch', services: [{ rtype: 'button' }] },
+    ],
+    '/zigbee_connectivity': [
+      { owner: { rid: 'dev-a' }, status: 'connected' },
+      { owner: { rid: 'dev-b' }, status: 'connectivity_issue' },
+      { owner: { rid: 'dev-switch' }, status: 'connectivity_issue' },
+    ],
+  };
+  client.clip = async (ip, key, path) => ({ status: 200, body: { data: data[path] } });
+  const rooms = [{ id: 'r1', children: ['dev-a', 'dev-b', 'dev-switch'].map((rid) => ({ rid, rtype: 'device' })) }];
+  assert.deepEqual((await bridge.roomReach(rooms)).get('r1'), { lights: 2, unreachable: 1 });
+});

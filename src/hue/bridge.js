@@ -222,6 +222,18 @@ async function behaviorsForRoom(roomId) {
   });
 }
 
+// How many lamps each room has and how many of them the bridge cannot reach:
+// Map(roomId -> { lights, unreachable }).
+async function roomReach(rooms) {
+  const [devices, lost] = await Promise.all([getDevices(), unreachableDevices()]);
+  const lamps = new Set(
+    devices.filter((d) => (d.services || []).some((s) => s.rtype === 'light')).map((d) => d.id));
+  return new Map(rooms.map((room) => {
+    const ids = (room.children || []).map((c) => c.rid).filter((id) => lamps.has(id));
+    return [room.id, { lights: ids.length, unreachable: ids.filter((id) => lost.has(id)).length }];
+  }));
+}
+
 // Map a room's resource id to its grouped_light service id (used to control the
 // whole room at once).
 function roomGroupedLightId(room) {
@@ -263,6 +275,7 @@ module.exports = {
   setBehaviorEnabled,
   behaviorsForRoom,
   isDeviceTriggered,
+  roomReach,
   roomGroupedLightId,
   lightRoomMap,
   apiV1,

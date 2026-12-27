@@ -193,6 +193,11 @@ select.input { appearance: none; background-image:
 .tag { font-size: 0.68rem; font-weight: 600; padding: 3px 9px; border-radius: 999px;
   background: var(--surface-hi); color: var(--text-dim); border: 1px solid var(--line); }
 .tag-time { color: var(--accent-ink); background: var(--accent); border-color: transparent; }
+.tag-lost { align-self: flex-start; font-size: 0.78rem; color: #2a0f08; background: #ff9a7d; border-color: transparent; }
+.card.lost { border: 2px dashed #ff9a7d; }
+/* Dimmed but still usable: the bridge's view of the contact can lag behind. */
+.card.lost > :not(.lost-note) { opacity: 0.5; }
+.lost-note { gap: 8px; font-size: 0.9rem; }
 .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
 .dot.ok { background: #59d98a; box-shadow: 0 0 8px #59d98a; }
 .dot.bad { background: var(--accent2); }
