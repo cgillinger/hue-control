@@ -102,7 +102,7 @@ export function effectsView() {
   const detail = el('div', { class: 'stack' });
   const root = el('div', { class: 'stack' }, [
     el('div', {}, [
-      el('div', { class: 'eyebrow', text: 'Lek med ljuset' }),
+      el('div', { class: 'eyebrow', text: 'Välj ett rum' }),
       el('h1', { text: 'Ljuset hemma' }),
     ]),
     grid,
@@ -191,7 +191,7 @@ export function effectsView() {
     card.append(
       el('h3', { text: room.name || 'Rum' }),
       reach,
-      el('div', { class: 'room-meta dim', text: 'Tryck för effekter & ljus' }),
+      el('div', { class: 'room-meta dim', text: 'Visa lamporna ›' }),
       el('div', { class: 'room-actions' }, [on, off])
     );
     card.addEventListener('click', () => openRoom(room, card));

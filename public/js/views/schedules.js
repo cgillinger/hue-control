@@ -150,7 +150,7 @@ export function schedulesView() {
   const newBtn = el('button', { class: 'btn btn-primary btn-inline', text: '+ Nytt schema' });
   const root = el('div', { class: 'stack' }, [
     el('div', { class: 'row between' }, [
-      el('div', {}, [el('div', { class: 'eyebrow', text: 'Väckningar & rutiner' }), el('h1', { text: 'Scheman' })]),
+      el('div', {}, [el('div', { class: 'eyebrow', text: 'Tänd på bestämda tider' }), el('h1', { text: 'Väckningar' })]),
     ]),
     newBtn,
     list,

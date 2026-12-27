@@ -235,7 +235,7 @@ function switchCard(sw, groups, run) {
 export function switchesView() {
   const list = el('div', { class: 'card-grid' });
   const root = el('div', { class: 'stack' }, [
-    el('div', {}, [el('div', { class: 'eyebrow', text: 'Strömbrytare på väggen' }), el('h1', { text: 'Knappar' })]),
+    el('div', {}, [el('div', { class: 'eyebrow', text: 'Välj vad knapparna gör' }), el('h1', { text: 'Strömbrytare' })]),
     list,
   ]);
   let busy = false;

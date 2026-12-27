@@ -129,8 +129,8 @@ function lampRow(lamp, onRemoved) {
   ]);
 }
 
-export function lampsCard() {
-  const head = el('div', { class: 'eyebrow', text: 'Lampor' });
+function lampsCard() {
+  const head = el('div', { class: 'eyebrow', text: 'På bryggan' });
   const formSlot = el('div');
   const rows = el('div', {}, el('div', { class: 'spinner' }));
   const open = el('button', { class: 'btn btn-primary btn-inline', text: '+ Lägg till lampa' });
@@ -139,7 +139,7 @@ export function lampsCard() {
   async function refresh() {
     try {
       const lamps = await api.lamps();
-      head.textContent = `Lampor (${lamps.length})`;
+      head.textContent = `På bryggan (${lamps.length})`;
       rows.replaceChildren(...lamps.map((l) => lampRow(l, refresh)));
     } catch (e) {
       rows.replaceChildren(el('div', { text: e.message }));
@@ -165,4 +165,11 @@ export function lampsCard() {
     if (s?.state === 'searching') (await showForm())();
   }).catch(() => {});
   return card;
+}
+
+export function lampsView() {
+  return el('div', { class: 'stack' }, [
+    el('div', {}, [el('div', { class: 'eyebrow', text: 'Lägg till, hitta och ta bort' }), el('h1', { text: 'Lampor' })]),
+    lampsCard(),
+  ]);
 }
