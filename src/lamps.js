@@ -1,5 +1,6 @@
 const bridge = require('./hue/bridge');
 const finder = require('./finder');
+const contactLog = require('./contactLog');
 
 // Lamps and plugs as things to add to and remove from the bridge.
 
@@ -30,6 +31,7 @@ async function list() {
     bridge.getDevices(), bridge.getZigbee(), bridge.getRooms(), bridge.getLights(),
     bridge.getScenes(), bridge.getBehaviors(),
   ]);
+  const outages = contactLog.current();
   return devices.filter(lightIdOf).map((d) => {
     const lightId = lightIdOf(d);
     const z = zigbee.find((x) => x.owner?.rid === d.id);
@@ -42,6 +44,7 @@ async function list() {
       name: title(d),
       serial: serialOf(z),
       reachable: !z || z.status === 'connected',
+      outage: outages.get(d.id),
       plug: light?.metadata?.archetype === 'plug',
       room: room ? { id: room.id, name: title(room) } : null,
       // What would lose this lamp if it were removed.

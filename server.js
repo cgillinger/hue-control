@@ -20,6 +20,7 @@ const scheduleRoutes = require('./src/routes/schedules');
 const switchRoutes = require('./src/routes/switches');
 const lampRoutes = require('./src/routes/lamps');
 const finder = require('./src/finder');
+const contactLog = require('./src/contactLog');
 const scheduler = require('./src/scheduler');
 const db = require('./src/db');
 
@@ -77,11 +78,13 @@ const PORT = process.env.PORT || 3080;
 const server = app.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
   scheduler.start();
+  contactLog.start();
 });
 
 async function shutdown() {
   setTimeout(() => process.exit(0), 5000).unref(); // open keep-alive connections
   scheduler.stop();
+  contactLog.stop();
   await finder.stopAll(); // do not leave a lamp in the wrong state
   server.close(() => {
     db.close();

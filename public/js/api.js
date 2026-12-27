@@ -45,6 +45,7 @@ export const api = {
   lamps: () => req('GET', '/lamps'),
   addLamp: (lamp) => req('POST', '/lamps', lamp),
   lampSearch: () => req('GET', '/lamps/search'),
+  lampHistory: (id) => req('GET', `/lamps/${id}/history`),
   removeLamp: (id) => req('DELETE', `/lamps/${id}`),
 
   // schedules

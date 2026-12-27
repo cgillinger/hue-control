@@ -9,6 +9,7 @@ const coexistence = require('../coexistence');
 const { wrap } = require('../async');
 const { sendErr } = require('../sendErr');
 const finder = require('../finder');
+const contactLog = require('../contactLog');
 
 const router = express.Router();
 
@@ -149,6 +150,7 @@ router.get('/rooms/:id/lights', authenticate, wrap(async (req, res) => {
       bridge.lightRoomMap(),
       bridge.unreachableDevices().catch(() => new Set()), // a hint only; never block the view
     ]);
+    const outages = contactLog.current();
     const inRoom = lights.filter((l) => map.get(l.id) === req.params.id);
     res.json(
       inRoom.map((l) => ({
@@ -159,6 +161,7 @@ router.get('/rooms/:id/lights', authenticate, wrap(async (req, res) => {
         hasColor: !!l.color,
         plug: l.metadata?.archetype === 'plug',
         reachable: !unreachable.has(l.owner?.rid),
+        outage: outages.get(l.owner?.rid),
         effects: l.effects?.effect_values || [],
       }))
     );

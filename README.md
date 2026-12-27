@@ -29,7 +29,8 @@ wake-ups, and a playful, themeable effects PWA on top of the Hue bridge.
   switch does (toggle, on, off, scene), rename it, and undo. The settings are
   stored on the bridge as rules, so the switch keeps working when this app is down.
 - **Lamp management** — add a lamp by its serial number, remove one, and blink a
-  lamp to find out which it is. Lamps the bridge cannot reach are marked.
+  lamp to find out which it is. Lamps the bridge cannot reach are marked, with a
+  history of lost contact: exact times for 30 days, whole days for 3 years.
 - **Effects PWA** — installable, offline-capable. Big touch targets and a
   per-light effect picker (candle, fire, prism, sparkle, …) showing only what
   each lamp supports.

@@ -82,6 +82,26 @@ db.exec(`
     reason TEXT,
     created_at TEXT DEFAULT (datetime('now'))
   );
+
+  -- Lost contact with lamps, see contactLog.js. Times are epoch milliseconds.
+  CREATE TABLE IF NOT EXISTS lamp_outages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id TEXT NOT NULL,
+    last_seen INTEGER,
+    lost_at INTEGER NOT NULL,
+    back_at INTEGER,
+    rolled_to INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS lamp_days (
+    device_id TEXT NOT NULL,
+    day TEXT NOT NULL,
+    minutes INTEGER NOT NULL,
+    PRIMARY KEY (device_id, day)
+  );
+  CREATE TABLE IF NOT EXISTS lamp_check (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    at INTEGER NOT NULL
+  );
 `);
 
 const existingAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();

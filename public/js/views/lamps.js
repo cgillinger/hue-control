@@ -1,6 +1,35 @@
 import { el, toast } from '../dom.js';
 import { api } from '../api.js';
 
+const DAY = { day: 'numeric', month: 'short', year: 'numeric' };
+const dateText = (t) => new Date(t).toLocaleDateString('sv-SE', DAY);
+const timeText = (t) => new Date(t).toLocaleString('sv-SE', { ...DAY, hour: '2-digit', minute: '2-digit' });
+
+// The app looks every five minutes. A longer gap before the loss was noticed
+// means we only know the lamp was fine at one time and gone at another.
+const GAP_MS = 15 * 60 * 1000;
+export function sinceText({ lastSeen, lostAt }) {
+  if (lastSeen && lostAt - lastSeen <= GAP_MS) return `Nås inte sedan ${timeText(lostAt)}`;
+  if (lastSeen) return `Hade kontakt ${dateText(lastSeen)}, borta senast ${dateText(lostAt)}`;
+  return `Borta sedan ${dateText(lostAt)} eller tidigare`;
+}
+
+function historyList(h) {
+  const line = (text) => el('div', { class: 'history-line', text });
+  const recent = h.recent.map((o) => line(o.backAt
+    ? `${sinceText(o).replace('Nås inte sedan', 'Borta från')}, tillbaka ${timeText(o.backAt)}`
+    : `${sinceText(o)}. Fortfarande borta`));
+  const days = h.days.map((d) => {
+    const span = d.from === d.to ? dateText(`${d.from}T12:00`) : `${dateText(`${d.from}T12:00`)} – ${dateText(`${d.to}T12:00`)}`;
+    return line(`${span}: borta ${d.whole ? 'hela dygnet' : 'en del av dygnet'}`);
+  });
+  return el('div', { class: 'dim history' }, [
+    ...(recent.length || days.length ? [...recent, ...days] : [line('Inga avbrott har noterats.')]),
+    el('div', { class: 'history-note', text:
+      `Klockslag sparas i ${h.detailDays} dagar, därefter bara dagar. Efter ${h.keepYears} år raderas de.` }),
+  ]);
+}
+
 // Blinks a lamp until it has been found, or the time runs out.
 // light: { id, name, plug, reachable }
 export function findButton(light, after = () => {}) {
@@ -117,15 +146,28 @@ function lampRow(lamp, onRemoved) {
       remove.disabled = false;
     }
   });
+  const past = el('div', { class: 'lamp-past' });
+  past.hidden = true;
+  const history = el('button', { class: 'btn btn-sm btn-ghost', text: 'Historik', 'aria-expanded': 'false' });
+  history.addEventListener('click', async () => {
+    if (past.hidden) {
+      try { past.replaceChildren(historyList(await api.lampHistory(lamp.id))); }
+      catch (e) { return toast(e.message, true); }
+    }
+    past.hidden = !past.hidden;
+    history.setAttribute('aria-expanded', String(!past.hidden));
+  });
   return el('div', { class: 'row between line-item lamp-row' }, [
     el('div', {}, [
       el('div', { text: lamp.name }),
       el('div', { class: 'dim lamp-meta' }, [
         `${lamp.room?.name || 'Inget rum'} · `, el('span', { class: 'mono', text: lamp.serial || '–' })]),
       !lamp.reachable && el('span', { class: 'tag tag-lost', text: '⚠ Nås inte' }),
+      !lamp.reachable && lamp.outage && el('div', { class: 'dim lamp-meta', text: sinceText(lamp.outage) }),
     ]),
     el('div', { class: 'row', style: 'gap:8px' }, [
-      findButton({ id: lamp.lightId, name: lamp.name, plug: lamp.plug, reachable: lamp.reachable }), remove]),
+      findButton({ id: lamp.lightId, name: lamp.name, plug: lamp.plug, reachable: lamp.reachable }), history, remove]),
+    past,
   ]);
 }
 

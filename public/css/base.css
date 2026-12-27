@@ -215,6 +215,10 @@ select.input { appearance: none; background-image:
 .btn.blinking { border-color: var(--accent); color: var(--accent); }
 .lamp-row { flex-wrap: wrap; }
 .lamp-meta { font-size: 0.82rem; }
+.lamp-past { flex-basis: 100%; }
+.history { font-size: 0.85rem; padding: 10px 12px; border-radius: var(--r-sm); background: var(--bg2); }
+.history-line { padding: 3px 0; }
+.history-note { margin-top: 6px; font-size: 0.76rem; }
 .lost-note { gap: 8px; font-size: 0.9rem; }
 .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
 .dot.ok { background: #59d98a; box-shadow: 0 0 8px #59d98a; }
