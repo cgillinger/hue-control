@@ -6,13 +6,18 @@ services:
     init: true
     ports:
       - "8099:3080"
+      - "8443:3443"
     environment:
       - PORT=3080
       - TZ=Europe/Stockholm
       - JWT_SECRET=${JWT_SECRET:?sätt JWT_SECRET i .env}
       - DB_PATH=/data/hue-control.db
+      # Optional HTTPS: set both in .env, e.g. /tls/server.crt and /tls/server.key
+      - TLS_CERT=${TLS_CERT:-}
+      - TLS_KEY=${TLS_KEY:-}
     volumes:
       - ./data:/data
+      - ./tls:/tls:ro
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 1m

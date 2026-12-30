@@ -2,6 +2,7 @@ const db = require('./db');
 const bridge = require('./hue/bridge');
 const { buildState } = require('./hue/state');
 const finder = require('./finder');
+const shows = require('./shows');
 
 // App-side scheduler: a periodic check fires every schedule that has come due.
 // Runs on the always-on NAS.
@@ -81,6 +82,7 @@ async function fire(schedule) {
   if (!groupId) throw new Error('rummet saknar styrbar grupplampa');
 
   await finder.yieldAll(); // a blinking lamp must not undo what we set now
+  const ended = await shows.yieldRoom(room.id); // shows in other rooms keep running
 
   const wantsFade =
     typeof action.durationMs === 'number' && action.durationMs > 0 && action.on !== false;
@@ -94,7 +96,9 @@ async function fire(schedule) {
     delete ramp.on; // already on
     await bridge.setGroupedLight(groupId, buildState(ramp));
   } else {
-    await bridge.setGroupedLight(groupId, buildState(action));
+    const state = buildState(action);
+    await bridge.setGroupedLight(groupId, state);
+    if (!state.dimming) await shows.relevel(ended);
   }
 }
 

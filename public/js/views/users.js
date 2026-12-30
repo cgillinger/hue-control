@@ -17,7 +17,7 @@ function userForm(rooms, existing, onDone) {
   const pin = el('input', { class: 'input', type: 'text', inputmode: 'numeric',
     placeholder: existing ? 'Lämna tom för oförändrad' : 'PIN (4–8 siffror)' });
   const role = el('select', { class: 'input' }, [
-    el('option', { value: 'child', selected: existing?.role !== 'admin' }, 'Barn'),
+    el('option', { value: 'child', selected: existing?.role !== 'admin' }, 'Eget rum'),
     el('option', { value: 'admin', selected: existing?.role === 'admin' }, 'Admin'),
   ]);
   const rl = roomChecklist(rooms, existing?.rooms);
@@ -64,7 +64,7 @@ function userCard(u, rooms, onChange) {
     el('div', { class: 'row between' }, [
       el('div', { class: 'row', style: 'gap:10px' }, [
         el('h3', { text: u.name }),
-        el('span', { class: 'tag', text: u.role === 'admin' ? 'Admin' : 'Barn' }),
+        el('span', { class: 'tag', text: u.role === 'admin' ? 'Admin' : 'Eget rum' }),
       ]),
     ]),
     el('div', { class: 'dim', text: roomNames }),
@@ -76,7 +76,7 @@ export function usersView() {
   const list = el('div', { class: 'card-grid' });
   const newBtn = el('button', { class: 'btn btn-primary btn-inline', text: '+ Ny användare' });
   const root = el('div', { class: 'stack' }, [
-    el('div', {}, [el('div', { class: 'eyebrow', text: 'Hushållet' }), el('h1', { text: 'Rum & barn' })]),
+    el('div', {}, [el('div', { class: 'eyebrow', text: 'Hushållet' }), el('h1', { text: 'Rum & konton' })]),
     newBtn,
     list,
   ]);

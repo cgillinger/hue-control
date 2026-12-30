@@ -32,8 +32,16 @@ async function run(light, pace, job) {
 }
 
 // Returns how long it will blink. Asking again while it blinks starts over.
-async function start(lightId, pace) {
+// Takes turns with the shows: a running one is ended and restored first, so
+// that neither saves the other's half-way state.
+function start(lightId, pace) {
+  const shows = require('./shows'); // required late: the two need each other
+  return shows.exclusive(lightId, () => begin(shows, lightId, pace));
+}
+
+async function begin(shows, lightId, pace) {
   await stop(lightId);
+  await shows.clear(lightId);
   const light = (await bridge.getLights()).find((l) => l.id === lightId);
   if (!light) return null;
   if (active.has(lightId)) return null; // another request got here first

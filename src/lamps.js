@@ -1,5 +1,6 @@
 const bridge = require('./hue/bridge');
 const finder = require('./finder');
+const shows = require('./shows');
 const contactLog = require('./contactLog');
 
 // Lamps and plugs as things to add to and remove from the bridge.
@@ -156,6 +157,7 @@ async function remove(deviceId) {
   const v1 = (await bridge.getLights()).find((l) => l.id === lightId)?.id_v1;
   if (!/^\/lights\/\w+$/.test(v1 || '')) throw fail('INVALID', 'Lampan kan inte tas bort härifrån');
   await finder.yieldTo(lightId);
+  await shows.yieldTo(lightId);
   // The bridge deletes a whole routine when one of its lamps goes, so take the
   // lamp out first. If that fails we stop here, with the lamp still in place.
   for (const b of await bridge.getBehaviors()) {

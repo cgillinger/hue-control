@@ -6,7 +6,7 @@ const dir = require('./helpers').useTempDb();
 const { createMock, BRIDGE_ID, APP_KEY } = require('./mockBridge');
 const tap = require('../src/hue/tap');
 
-const PORT = 4000 + Math.floor(Math.random() * 90);
+const PORT = 4300 + Math.floor(Math.random() * 90); // not 4045: fetch refuses it
 const base = `http://127.0.0.1:${PORT}`;
 const mock = createMock();
 const seen = [];

@@ -226,15 +226,16 @@ async function behaviorsForRoom(roomId) {
   });
 }
 
-// How many lamps each room has and how many of them the bridge cannot reach:
-// Map(roomId -> { lights, unreachable }).
+// How many lamps each room has, how many of them the bridge cannot reach, and
+// how many of the others are lit: Map(roomId -> { lights, unreachable, lit }).
 async function roomReach(rooms) {
-  const [devices, lost] = await Promise.all([getDevices(), unreachableDevices()]);
+  const [devices, lost, lights] = await Promise.all([getDevices(), unreachableDevices(), getLights()]);
   const lamps = new Set(
     devices.filter((d) => (d.services || []).some((s) => s.rtype === 'light')).map((d) => d.id));
+  const lit = new Set(lights.filter((l) => l.on?.on && !lost.has(l.owner?.rid)).map((l) => l.owner?.rid));
   return new Map(rooms.map((room) => {
     const ids = (room.children || []).map((c) => c.rid).filter((id) => lamps.has(id));
-    return [room.id, { lights: ids.length, unreachable: ids.filter((id) => lost.has(id)).length }];
+    return [room.id, { lights: ids.length, unreachable: ids.filter((id) => lost.has(id)).length, lit: ids.filter((id) => lit.has(id)).length }];
   }));
 }
 

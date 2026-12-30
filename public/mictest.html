@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#15131c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Miktest" />
+  <title>Mikrofontest</title>
+  <link rel="apple-touch-icon" href="/icons/icon-180.png" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <style>
+    body { font-size: 1.25rem; }
+    .app { padding-top: calc(20px + env(safe-area-inset-top)); }
+    .meter { height: 36px; border-radius: 999px; background: var(--surface-hi); overflow: hidden; }
+    #level { height: 100%; width: 0; background: var(--accent); }
+  </style>
+</head>
+<body>
+  <main class="app stack">
+    <h1>Mikrofontest</h1>
+    <p>Inget spelas in och inget skickas någonstans.</p>
+    <button class="btn btn-primary" id="start">Starta mikrofonen</button>
+    <button class="btn" id="stop" disabled>Stoppa</button>
+    <div class="meter" role="meter" aria-label="Ljudnivå" aria-valuemin="0" aria-valuemax="100"><div id="level"></div></div>
+    <p>Säker anslutning: <strong id="secure">–</strong></p>
+    <p>Öppnad från hemskärmen: <strong id="standalone">–</strong></p>
+    <p>Mikrofonen: <strong id="result">inte startad</strong></p>
+    <p>Ljudmotorn: <strong id="audio">inte startad</strong></p>
+  </main>
+  <script src="/js/mictest.js"></script>
+</body>
+</html>
