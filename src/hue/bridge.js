@@ -187,11 +187,11 @@ const setGroupedLight = (id, state) => api('PUT', `/grouped_light/${id}`, state)
 const setLight = (id, state) => api('PUT', `/light/${id}`, state);
 
 // Native bridge routines/automations (created by the Hue app or accessories).
-// CLIP v2 also documents creating them with an ordinary app key; we only read
-// them and toggle them on/off.
+// We read them, toggle them, and take a removed lamp out of them (lamps.js).
 const getBehaviors = () => api('GET', '/behavior_instance');
 const setBehaviorEnabled = (id, enabled) =>
   api('PUT', `/behavior_instance/${id}`, { enabled: !!enabled });
+const setBehaviorConfig = (id, configuration) => api('PUT', `/behavior_instance/${id}`, { configuration });
 
 // Deep-scan a behavior's configuration for resource references of given rtypes.
 function collectRids(node, rtypes, out) {
@@ -226,15 +226,16 @@ async function behaviorsForRoom(roomId) {
   });
 }
 
-// How many lamps each room has and how many of them the bridge cannot reach:
-// Map(roomId -> { lights, unreachable }).
+// How many lamps each room has, how many of them the bridge cannot reach, and
+// how many of the others are lit: Map(roomId -> { lights, unreachable, lit }).
 async function roomReach(rooms) {
-  const [devices, lost] = await Promise.all([getDevices(), unreachableDevices()]);
+  const [devices, lost, lights] = await Promise.all([getDevices(), unreachableDevices(), getLights()]);
   const lamps = new Set(
     devices.filter((d) => (d.services || []).some((s) => s.rtype === 'light')).map((d) => d.id));
+  const lit = new Set(lights.filter((l) => l.on?.on && !lost.has(l.owner?.rid)).map((l) => l.owner?.rid));
   return new Map(rooms.map((room) => {
     const ids = (room.children || []).map((c) => c.rid).filter((id) => lamps.has(id));
-    return [room.id, { lights: ids.length, unreachable: ids.filter((id) => lost.has(id)).length }];
+    return [room.id, { lights: ids.length, unreachable: ids.filter((id) => lost.has(id)).length, lit: ids.filter((id) => lit.has(id)).length }];
   }));
 }
 
@@ -280,6 +281,7 @@ module.exports = {
   setLight,
   getBehaviors,
   setBehaviorEnabled,
+  setBehaviorConfig,
   behaviorsForRoom,
   isDeviceTriggered,
   roomReach,

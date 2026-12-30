@@ -102,6 +102,15 @@ db.exec(`
     id INTEGER PRIMARY KEY CHECK (id = 1),
     at INTEGER NOT NULL
   );
+
+  -- See order.js. ids is a JSON list.
+  CREATE TABLE IF NOT EXISTS view_order (
+    user_id INTEGER NOT NULL,
+    scope TEXT NOT NULL,
+    ids TEXT NOT NULL,
+    PRIMARY KEY (user_id, scope),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
 `);
 
 const existingAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();

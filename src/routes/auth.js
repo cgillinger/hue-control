@@ -7,11 +7,20 @@ const guard = require('../loginGuard');
 
 const router = express.Router();
 
-const COOKIE_OPTIONS = {
-  httpOnly: true,
-  sameSite: 'strict',
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-};
+const DAY_S = 24 * 60 * 60;
+
+// How long a sign-in lasts. A child's own phone stays signed in (the session is
+// renewed while the app is used); admin sessions are short.
+const sessionDays = (role) => (role === 'child' ? 400 : 7);
+
+// No `secure` flag: the app is also served over plain HTTP, and cookies are
+// shared between the ports of a host.
+function startSession(res, user) {
+  const seconds = sessionDays(user.role) * DAY_S;
+  const payload = { id: user.id, name: user.name, role: user.role };
+  const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: seconds });
+  res.cookie('hue_token', token, { httpOnly: true, sameSite: 'strict', maxAge: seconds * 1000 });
+}
 
 // Constant-time comparison, so the response time does not leak how much of a
 // PIN was right.
@@ -42,10 +51,7 @@ router.post('/login', (req, res) => {
   }
   guard.recordSuccess(name, req.ip);
 
-  const payload = { id: user.id, name: user.name, role: user.role };
-  const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '7d' });
-
-  res.cookie('hue_token', token, COOKIE_OPTIONS);
+  startSession(res, user);
   res.json({ id: user.id, name: user.name, role: user.role });
 });
 
@@ -55,6 +61,10 @@ router.post('/logout', (req, res) => {
 });
 
 router.get('/me', authenticate, (req, res) => {
+  // `authenticate` has verified the token; only its age is needed here. The role
+  // comes from the database, not from the token.
+  const { iat } = jwt.decode(req.cookies.hue_token);
+  if (req.user.role === 'child' && Date.now() / 1000 - iat > DAY_S) startSession(res, req.user);
   res.json({ id: req.user.id, name: req.user.name, role: req.user.role });
 });
 

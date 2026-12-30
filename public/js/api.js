@@ -28,6 +28,7 @@ async function req(method, path, body) {
 }
 
 export const api = {
+  version: () => req('GET', '/version'),
   me: () => req('GET', '/auth/me'),
   login: (name, pin) => req('POST', '/auth/login', { name, pin }),
   logout: () => req('POST', '/auth/logout'),
@@ -36,7 +37,11 @@ export const api = {
   rooms: () => req('GET', '/hue/rooms'),
   setRoom: (id, state) => req('PUT', `/hue/rooms/${id}`, state),
   roomLights: (id) => req('GET', `/hue/rooms/${id}/lights`),
+  setOrder: (scope, ids) => req('PUT', `/hue/order/${scope}`, { ids }),
   setLight: (id, state) => req('PUT', `/hue/lights/${id}`, state),
+
+  startShow: (id, show, durationMs) => req('POST', `/hue/lights/${id}/show`, { show, durationMs }),
+  stopShow: (id) => req('DELETE', `/hue/lights/${id}/show`),
 
   findLight: (id) => req('POST', `/hue/lights/${id}/find`),
   stopFinding: (id) => req('DELETE', `/hue/lights/${id}/find`),

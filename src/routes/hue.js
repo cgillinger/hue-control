@@ -9,7 +9,9 @@ const coexistence = require('../coexistence');
 const { wrap } = require('../async');
 const { sendErr } = require('../sendErr');
 const finder = require('../finder');
+const shows = require('../shows');
 const contactLog = require('../contactLog');
+const order = require('../order');
 
 const router = express.Router();
 
@@ -84,7 +86,7 @@ router.get('/rooms', authenticate, wrap(async (req, res) => {
     }
     const reach = await bridge.roomReach(rooms).catch(() => new Map()); // a hint only
     res.json(
-      rooms.map((r) => ({
+      order.sort(req.user.id, 'rooms', rooms).map((r) => ({
         id: r.id,
         name: r.metadata?.name,
         groupedLightId: bridge.roomGroupedLightId(r),
@@ -95,6 +97,17 @@ router.get('/rooms', authenticate, wrap(async (req, res) => {
     sendErr(res, err);
   }
 }));
+
+// The user's own order of their rooms (scope 'rooms') or of a room's lamps.
+router.put('/order/:scope', authenticate, (req, res) => {
+  const { scope } = req.params;
+  if (scope !== 'rooms' && req.user.role !== 'admin' && !userOwnsRoom(req.user.id, scope)) {
+    return res.status(403).json({ error: 'Du har inte tillgång till det här rummet' });
+  }
+  if (!order.valid(req.body?.ids)) return res.status(400).json({ error: 'ids måste vara en lista' });
+  order.save(req.user.id, scope, req.body.ids);
+  return res.json({ ok: true });
+});
 
 // Control a whole room (on/off, brightness, fade duration).
 router.put('/rooms/:id', authenticate, wrap(async (req, res) => {
@@ -111,7 +124,9 @@ router.put('/rooms/:id', authenticate, wrap(async (req, res) => {
     const groupId = bridge.roomGroupedLightId(room);
     if (!groupId) return res.status(409).json({ error: 'Rummet saknar styrbara lampor' });
     await finder.yieldAll();
+    const ended = await shows.yieldRoom(roomId);
     await bridge.setGroupedLight(groupId, state);
+    if (!state.dimming) await shows.relevel(ended);
     res.json({ ok: true });
   } catch (err) {
     sendErr(res, err);
@@ -153,16 +168,20 @@ router.get('/rooms/:id/lights', authenticate, wrap(async (req, res) => {
     const outages = contactLog.current();
     const inRoom = lights.filter((l) => map.get(l.id) === req.params.id);
     res.json(
-      inRoom.map((l) => ({
+      order.sort(req.user.id, req.params.id, inRoom).map((l) => ({
         id: l.id,
         name: l.metadata?.name,
         on: l.on?.on,
         brightness: l.dimming?.brightness,
         hasColor: !!l.color,
+        hasTemperature: !!l.color_temperature,
         plug: l.metadata?.archetype === 'plug',
         reachable: !unreachable.has(l.owner?.rid),
         outage: outages.get(l.owner?.rid),
         effects: l.effects?.effect_values || [],
+        shows: shows.supported(l),
+        show: shows.running(l.id),
+        showLeftMs: shows.remaining(l.id),
       }))
     );
   } catch (err) {
@@ -200,6 +219,29 @@ router.delete('/lights/:id/find', authenticate, wrap(async (req, res) => {
   }
 }));
 
+// Server-run effects; DELETE ends one and puts the lamp back.
+const SHOW_STATUS = { UNKNOWN_SHOW: 400, NO_LAMP: 404, UNSUPPORTED: 409 };
+
+router.post('/lights/:id/show', authenticate, wrap(async (req, res) => {
+  try {
+    if (!(await mayControl(req.user, req.params.id))) return res.status(403).json({ error: NOT_YOUR_LAMP });
+    res.json(await shows.start(req.params.id, req.body?.show, req.body?.durationMs));
+  } catch (err) {
+    if (SHOW_STATUS[err.code]) return res.status(SHOW_STATUS[err.code]).json({ error: err.message });
+    sendErr(res, err);
+  }
+}));
+
+router.delete('/lights/:id/show', authenticate, wrap(async (req, res) => {
+  try {
+    if (!(await mayControl(req.user, req.params.id))) return res.status(403).json({ error: NOT_YOUR_LAMP });
+    await shows.stop(req.params.id);
+    res.json({ ok: true });
+  } catch (err) {
+    sendErr(res, err);
+  }
+}));
+
 // Control a single light (on/off, brightness, colour, effect). A child may only
 // touch a light that lives in a room assigned to them.
 router.put('/lights/:id', authenticate, wrap(async (req, res) => {
@@ -211,6 +253,8 @@ router.put('/lights/:id', authenticate, wrap(async (req, res) => {
       return res.status(403).json({ error: NOT_YOUR_LAMP });
     }
     await finder.yieldTo(lightId);
+    const brightness = await shows.yieldTo(lightId);
+    if (brightness !== undefined && !state.dimming) state.dimming = { brightness };
     await bridge.setLight(lightId, state);
     res.json({ ok: true });
   } catch (err) {

@@ -103,3 +103,16 @@ test('skipPassedSlot stops a just-saved schedule from firing for a time already 
   await scheduler.tick(at(7, 5, 30));
   assert.equal(calls.length, 0);
 });
+
+test('a schedule ends the shows in its own room only', async () => {
+  const shows = require('../src/shows');
+  const rooms = [];
+  const plain = shows.yieldRoom;
+  shows.yieldRoom = async (id) => { rooms.push(id); return []; };
+  try {
+    await scheduler.fire({ hue_room_id: 'room-1', action: { on: true } });
+    assert.deepEqual(rooms, ['room-1']);
+  } finally {
+    shows.yieldRoom = plain;
+  }
+});

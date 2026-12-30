@@ -8,6 +8,7 @@ import { usersView } from './views/users.js';
 import { bridgeView } from './views/bridge.js';
 import { switchesView } from './views/switches.js';
 import { lampsView } from './views/lamps.js';
+import { keepUpdated, versionText } from './update.js';
 
 // Route table. `all` = every signed-in user; the rest are for admins only.
 const ROUTES = [
@@ -15,7 +16,7 @@ const ROUTES = [
   { id: 'lampor', label: 'Lampor', hint: 'Lägg till, hitta och ta bort', icon: '✦', view: lampsView },
   { id: 'knappar', label: 'Strömbrytare', hint: 'Välj vad knapparna gör', icon: '⊚', view: switchesView },
   { id: 'scheman', label: 'Väckningar', hint: 'Tänd på bestämda tider', icon: '☀', view: schedulesView },
-  { id: 'rum', label: 'Rum & barn', hint: 'Konton och PIN-koder', icon: '☺', view: usersView },
+  { id: 'rum', label: 'Rum & konton', hint: 'Konton och PIN-koder', icon: '☺', view: usersView },
   { id: 'brygga', label: 'Brygga', hint: 'Anslutning och rutiner', icon: '◉', view: bridgeView },
 ];
 
@@ -66,7 +67,8 @@ function sideMenu(routes, shell, go) {
     el('span', { class: 'menu-ic', 'aria-hidden': 'true', text: r.icon }),
     el('span', {}, [el('span', { class: 'menu-lbl', text: r.label }), el('span', { class: 'menu-hint', text: r.hint })]),
   ]));
-  const menu = el('nav', { class: 'menu', id: 'menu', 'aria-label': 'Meny' }, items);
+  const menu = el('nav', { class: 'menu', id: 'menu', 'aria-label': 'Meny' },
+    [...items, el('div', { class: 'version', text: versionText })]);
   const scrim = el('div', { class: 'scrim', onclick: () => set(false) });
 
   function set(open) {
@@ -111,7 +113,8 @@ function mountApp(user) {
   shell.append(...[
     side?.menu,
     side?.scrim,
-    el('div', { class: 'app' }, [topbar(user, side?.button), content]),
+    el('div', { class: 'app' }, [
+      topbar(user, side?.button), content, !side && el('div', { class: 'version', text: versionText })]),
   ].filter(Boolean));
   go(routes[0].id);
   appRoot.replaceChildren(shell);
@@ -119,6 +122,7 @@ function mountApp(user) {
 
 async function start() {
   initTheme();
+  keepUpdated();
   let user = null;
   try {
     user = await api.me();
@@ -133,7 +137,7 @@ async function start() {
 }
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {}));
 }
 
 start();

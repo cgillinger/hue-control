@@ -13,9 +13,11 @@ wake-ups, and a playful, themeable effects PWA on top of the Hue bridge.
 - **Bridge integration (CLIP API v2)** — discovery (mDNS + cloud fallback),
   link-button pairing, and automatic recovery if the bridge changes IP (matched
   on the stable bridge id).
-- **Per-user access** — name + PIN sign-in. Children only see and control the
-  rooms assigned to them, so one child can't change a sibling's lights or
-  wake-up.
+- **Per-user access** — name + PIN sign-in, managed in **Rum & konton**. An
+  account of the type *Eget rum* only sees and controls the rooms assigned to it,
+  so nobody can change a sibling's lights or wake-up. With one room the app opens
+  straight onto it. Such an account stays signed in (400 days, renewed while the
+  app is used); admin sessions last 7 days.
 - **Scheduled wake-ups** — a slow sunrise fade-in at a chosen time/days, run by
   an in-app scheduler on the always-on host. Each schedule is owned by a user;
   only the owner or an admin can edit it. A wake-up that could not run on the
@@ -33,7 +35,16 @@ wake-ups, and a playful, themeable effects PWA on top of the Hue bridge.
   history of lost contact: exact times for 30 days, whole days for 3 years.
 - **Effects PWA** — installable, offline-capable. Big touch targets and a
   per-light effect picker (candle, fire, prism, sparkle, …) showing only what
-  each lamp supports.
+  each lamp supports, colour swatches, and shows run by the server (fireworks,
+  thunder, aurora, lava, rainbow).
+- **Home view** — one tile per lamp with *Av* and *På* side by side, the current
+  one marked. Tap a lamp's name to blink it; the ring opens its own page with
+  brightness, colour and effects. *Ändra ordning* lets every user put their rooms
+  and lamps in their own order.
+- **Updates itself** — the server works out a build id from the frontend's files
+  at start-up. It names the service worker's cache and is compared by every open
+  app, which reloads when idle. No version number to raise by hand; `version` in
+  `package.json` is only shown to people.
 - **Theme framework** — themes are declarative entries in a registry; the engine
   applies them as CSS variables and the switcher + ambient glow read the
   registry automatically, so adding a theme is a drop-in.
@@ -47,7 +58,7 @@ npm start                     # http://localhost:3080
 ```
 
 A default admin (name `admin`, PIN `0000`) is created on first run — change it
-in **Rum & barn** after signing in. PINs are short, so sign-in locks a name for
+in **Rum & konton** after signing in. PINs are short, so sign-in locks a name for
 15 minutes after 10 wrong attempts from the same address; give admins a long PIN.
 
 Run the tests with `npm test`.
@@ -79,6 +90,20 @@ The application key is stored in the database; you only pair once.
 | `JWT_SECRET` | — | Signing secret for session cookies (required) |
 | `DB_PATH` | `./data/hue-control.db` | SQLite database file |
 | `TZ` | `Europe/Stockholm` | Timezone for the scheduler |
+| `TLS_CERT`, `TLS_KEY` | — | Certificate and key files; set both to also serve HTTPS |
+| `HTTPS_PORT` | `3443` | HTTPS port inside the app |
+
+### Optional HTTPS
+
+A browser only gives a page the microphone over HTTPS. With `TLS_CERT` and
+`TLS_KEY` set, the app listens with HTTPS in addition to HTTP. If the files
+cannot be read or are invalid, an error is logged and HTTP keeps running, so
+wake-ups never depend on the certificate. The certificate is read at start-up.
+No HSTS header is sent, since it would force the HTTP address on the same host
+over to HTTPS. In Docker the port must also be published and the files mounted.
+
+`/mictest.html` tests whether a phone lets the app use the microphone; it can be
+added to the home screen on its own. Nothing is recorded or sent.
 
 ## Architecture
 

@@ -88,8 +88,13 @@ test('rooms count their lamps and the ones out of contact, ignoring switches', a
       { owner: { rid: 'dev-b' }, status: 'connectivity_issue' },
       { owner: { rid: 'dev-switch' }, status: 'connectivity_issue' },
     ],
+    // The bridge still claims that the lost lamp is lit.
+    '/light': [
+      { owner: { rid: 'dev-a' }, on: { on: true } },
+      { owner: { rid: 'dev-b' }, on: { on: true } },
+    ],
   };
   client.clip = async (ip, key, path) => ({ status: 200, body: { data: data[path] } });
   const rooms = [{ id: 'r1', children: ['dev-a', 'dev-b', 'dev-switch'].map((rid) => ({ rid, rtype: 'device' })) }];
-  assert.deepEqual((await bridge.roomReach(rooms)).get('r1'), { lights: 2, unreachable: 1 });
+  assert.deepEqual((await bridge.roomReach(rooms)).get('r1'), { lights: 2, unreachable: 1, lit: 1 });
 });

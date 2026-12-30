@@ -7,3 +7,4 @@ shots
 .playwright-mcp
 *.md
 !README.md
+tls

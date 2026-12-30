@@ -146,6 +146,18 @@ function createMock() {
     const [type, id] = url.slice('/clip/v2/resource/'.length).split('/');
     if (req.headers['hue-application-key'] !== APP_KEY) return [403, {}];
     const list = mock.data.v2[type] || [];
+    const failure = mock.failures.find((f) => f.method === req.method && f.pattern.test(url) && f.skip-- <= 0);
+    if (failure) {
+      mock.failures.splice(mock.failures.indexOf(failure), 1);
+      return [500, { errors: [{ description: 'internal error' }] }];
+    }
+    // Light state is kept, so a test can read back what a command did.
+    if (req.method === 'PUT' && (type === 'light' || type === 'grouped_light')) {
+      const item = list.find((d) => d.id === id);
+      if (!item) return [404, { errors: [{ description: 'not found' }] }];
+      for (const [field, value] of Object.entries(body)) item[field] = { ...item[field], ...value };
+      mock.writes.push({ method: 'PUT', resource: type, id, body });
+    }
     if (req.method === 'PUT' && type === 'device') {
       const device = list.find((d) => d.id === id);
       if (!device) return [404, { errors: [{ description: 'not found' }] }];
