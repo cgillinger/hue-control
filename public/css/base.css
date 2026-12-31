@@ -178,11 +178,14 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: none; b
 /* The large slider: the filled part is the brightness, muted while the lamp is off. */
 .dimmer { position: relative; height: clamp(64px, 11dvh, 96px); margin-top: 8px; border-radius: var(--r-sm); overflow: hidden;
   border: 1px solid var(--line); cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none;
-  -webkit-touch-callout: none; --fill: color-mix(in srgb, var(--text-dim) 35%, var(--bg));
-  background: linear-gradient(90deg, var(--fill) var(--level), var(--bg) var(--level)); }
+  -webkit-touch-callout: none; background: var(--bg);
+  --fill: color-mix(in srgb, var(--text-dim) 35%, var(--bg)); }
+/* Moved, not redrawn, so that it keeps up with the finger on a phone. */
+.dimmer-fill { position: absolute; inset: 0; background: var(--fill); pointer-events: none; will-change: transform;
+  transform: translateX(max(calc(var(--level) - 100%), calc(20px - 100%))); }
 .lamp.lit .dimmer { --fill: var(--accent); }
-.dimmer::after { content: ''; position: absolute; top: 16px; bottom: 16px; width: 6px; border-radius: 3px;
-  left: clamp(6px, calc(var(--level) - 14px), calc(100% - 14px)); background: var(--text); box-shadow: 0 0 0 2px #0006; }
+.dimmer-fill::after { content: ''; position: absolute; top: 16px; bottom: 16px; right: 8px; width: 6px; border-radius: 3px;
+  background: var(--text); box-shadow: 0 0 0 2px #0006; }
 .dimmer input { position: absolute; inset: 0; height: 100%; opacity: 0; pointer-events: none; }
 .dimmer:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dimmer-text { position: absolute; right: 22px; top: 50%; transform: translateY(-50%); padding: 3px 10px; border-radius: 999px;

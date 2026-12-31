@@ -225,16 +225,21 @@ function sortable(tiles, scope) { // tiles: Map(id -> { node })
 
 // A large brightness slider for a lamp's tile. A tap or a sideways drag anywhere
 // on it counts, while an up or down swipe that starts on it scrolls the page.
-// `send(value)` does the work; it is called while dragging, one at a time.
-const DIM_GAP_MS = 250;
+// Two quick taps give full brightness. `send(value)` does the work; it is called
+// while dragging, one at a time. The pace is what the bridge can pass on to a
+// lamp of two bulbs (some ten commands a second); faster only builds a queue.
+const DIM_PACE_MS = 200;
+const DOUBLE_TAP = { ms: 350, px: 40 };
 const DIM_HOLD_MS = 3000; // a refresh may be older than the last command
 function dimmer(label, send) {
   const input = el('input', { type: 'range', min: '1', max: '100', 'aria-label': `Ljusstyrka, ${label}` });
   const text = el('span', { class: 'dimmer-text', 'aria-hidden': 'true' });
-  const node = el('div', { class: 'dimmer' }, [input, text]);
+  const node = el('div', { class: 'dimmer' }, [input, el('span', { class: 'dimmer-fill' }), text]);
   let known = 1; // from the bridge, or the last value it took
   let wanted = null;
-  let working = null;
+  let working = false;
+  let sending = null;
+  let lastTap = null; // { at, x }
   let start = null; // { x, y, dragging }
   let quietUntil = 0;
 
@@ -249,22 +254,26 @@ function dimmer(label, send) {
     while (wanted !== null) {
       const value = wanted;
       wanted = null;
+      const pace = new Promise((r) => setTimeout(r, DIM_PACE_MS));
       try {
-        await send(value);
+        sending = send(value);
+        await sending;
         known = value;
       } catch (err) {
         toast(err.message, true);
         if (wanted === null && !start?.dragging) draw(known);
       }
       quietUntil = Date.now() + DIM_HOLD_MS;
-      await new Promise((r) => setTimeout(r, DIM_GAP_MS));
+      await pace;
     }
-    working = null;
+    working = false;
   }
   function choose(value) {
     draw(value);
     wanted = Number(input.value);
-    working ||= work();
+    if (working) return;
+    working = true;
+    work();
   }
   const at = (e) => {
     const box = node.getBoundingClientRect();
@@ -285,8 +294,11 @@ function dimmer(label, send) {
   });
   node.addEventListener('pointerup', (e) => {
     if (!start || !e.isPrimary) return;
+    const tap = start.dragging ? null : { at: e.timeStamp, x: e.clientX };
+    const second = tap && lastTap && tap.at - lastTap.at < DOUBLE_TAP.ms && Math.abs(tap.x - lastTap.x) < DOUBLE_TAP.px;
     start = null;
-    choose(at(e));
+    lastTap = second ? null : tap;
+    choose(second ? 100 : at(e));
   });
   node.addEventListener('pointercancel', () => { start = null; });
 
@@ -300,7 +312,7 @@ function dimmer(label, send) {
     // Before the lamp is switched: a waiting value would light it again.
     async settle() {
       wanted = null;
-      await working;
+      await sending?.catch(() => {}); // already reported
     },
   };
 }
@@ -343,7 +355,8 @@ function lampTile(first, { blink, open, changed, switched, dimmers }) {
     if (light.reachable === false) toast('Lampan nås inte, så den kanske inte reagerar', true);
   };
   const dim = dimmers && typeof first.brightness === 'number' && dimmer(first.name || 'Lampa', async (brightness) => {
-    await api.setLight(light.id, { on: true, brightness });
+    // Fade for as long as until the next command, so that a drag is even.
+    await api.setLight(light.id, { on: true, brightness, durationMs: DIM_PACE_MS });
     switched({ on: true, brightness });
     warnIfLost();
     changed();
