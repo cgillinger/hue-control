@@ -22,6 +22,9 @@ function startSession(res, user) {
   res.cookie('hue_token', token, { httpOnly: true, sameSite: 'strict', maxAge: seconds * 1000 });
 }
 
+// What the app is told about the signed-in user.
+const userJson = (u) => ({ id: u.id, name: u.name, role: u.role, dimmers: !!u.dimmers });
+
 // Constant-time comparison, so the response time does not leak how much of a
 // PIN was right.
 function samePin(a, b) {
@@ -44,7 +47,7 @@ router.post('/login', (req, res) => {
       .json({ error: `För många felaktiga försök. Försök igen om ${minutes} min.`, code: 'LOCKED' });
   }
 
-  const user = db.prepare('SELECT id, name, pin, role FROM users WHERE name = ?').get(name);
+  const user = db.prepare('SELECT id, name, pin, role, dimmers FROM users WHERE name = ?').get(name);
   if (!user || !samePin(user.pin, pin)) {
     guard.recordFailure(name, req.ip);
     return res.status(401).json({ error: 'Fel namn eller PIN' });
@@ -52,7 +55,7 @@ router.post('/login', (req, res) => {
   guard.recordSuccess(name, req.ip);
 
   startSession(res, user);
-  res.json({ id: user.id, name: user.name, role: user.role });
+  res.json(userJson(user));
 });
 
 router.post('/logout', (req, res) => {
@@ -65,7 +68,7 @@ router.get('/me', authenticate, (req, res) => {
   // comes from the database, not from the token.
   const { iat } = jwt.decode(req.cookies.hue_token);
   if (req.user.role === 'child' && Date.now() / 1000 - iat > DAY_S) startSession(res, req.user);
-  res.json({ id: req.user.id, name: req.user.name, role: req.user.role });
+  res.json(userJson(req.user));
 });
 
 module.exports = router;

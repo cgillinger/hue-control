@@ -122,6 +122,12 @@ db.exec(`
   );
 `);
 
+// Columns added since the first version; CREATE TABLE leaves an old table as it is.
+if (!db.pragma('table_info(users)').some((c) => c.name === 'dimmers')) {
+  // 1: a large brightness slider on every lamp in the home view.
+  db.exec('ALTER TABLE users ADD COLUMN dimmers INTEGER NOT NULL DEFAULT 0');
+}
+
 const existingAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
 if (!existingAdmin) {
   db.prepare("INSERT INTO users (name, pin, role) VALUES (?, ?, 'admin')").run('admin', '0000');

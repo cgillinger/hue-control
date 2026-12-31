@@ -24,7 +24,7 @@ function userJson(u) {
     .prepare('SELECT hue_room_id FROM user_rooms WHERE user_id = ?')
     .all(u.id)
     .map((r) => r.hue_room_id);
-  return { id: u.id, name: u.name, role: u.role, createdAt: u.created_at, rooms, tiles: tiles.list(u.id) };
+  return { id: u.id, name: u.name, role: u.role, createdAt: u.created_at, dimmers: !!u.dimmers, rooms, tiles: tiles.list(u.id) };
 }
 
 // Replace a user's full room assignment list in one transaction.
@@ -34,10 +34,13 @@ const setRooms = db.transaction((userId, rooms) => {
   for (const rid of rooms) if (typeof rid === 'string' && rid.trim()) ins.run(userId, rid);
 });
 
+const badDimmers = (v) => v !== undefined && typeof v !== 'boolean';
+const DIMMERS_HELP = 'dimmers måste vara true eller false';
+
 const getUser = (id) => db.prepare('SELECT * FROM users WHERE id = ?').get(id);
 
 router.get('/', (req, res) => {
-  const users = db.prepare('SELECT id, name, role, created_at FROM users ORDER BY role, name').all();
+  const users = db.prepare('SELECT id, name, role, dimmers, created_at FROM users ORDER BY role, name').all();
   res.json(users.map(userJson));
 });
 
@@ -54,9 +57,10 @@ router.post('/', (req, res) => {
   if (req.body.tiles !== undefined && !tiles.valid(req.body.tiles)) {
     return res.status(400).json({ error: TILES_HELP });
   }
+  if (badDimmers(req.body.dimmers)) return res.status(400).json({ error: DIMMERS_HELP });
   const info = db
-    .prepare('INSERT INTO users (name, pin, role) VALUES (?, ?, ?)')
-    .run(String(name).trim(), pin, role);
+    .prepare('INSERT INTO users (name, pin, role, dimmers) VALUES (?, ?, ?, ?)')
+    .run(String(name).trim(), pin, role, Number(req.body.dimmers ?? false));
   if (Array.isArray(req.body.rooms)) setRooms(info.lastInsertRowid, req.body.rooms);
   if (req.body.tiles) tiles.save(info.lastInsertRowid, req.body.tiles);
   res.status(201).json(userJson(getUser(info.lastInsertRowid)));
@@ -84,8 +88,10 @@ router.put('/:id', (req, res) => {
   if (req.body.tiles !== undefined && !tiles.valid(req.body.tiles)) {
     return res.status(400).json({ error: TILES_HELP });
   }
+  if (badDimmers(req.body.dimmers)) return res.status(400).json({ error: DIMMERS_HELP });
+  const dimmers = Number(req.body.dimmers ?? u.dimmers);
   const pin = req.body.pin !== undefined ? req.body.pin : u.pin;
-  db.prepare('UPDATE users SET name = ?, pin = ?, role = ? WHERE id = ?').run(name, pin, role, u.id);
+  db.prepare('UPDATE users SET name = ?, pin = ?, role = ?, dimmers = ? WHERE id = ?').run(name, pin, role, dimmers, u.id);
   if (Array.isArray(req.body.rooms)) setRooms(u.id, req.body.rooms);
   if (req.body.tiles) tiles.save(u.id, req.body.tiles);
   res.json(userJson(getUser(u.id)));
