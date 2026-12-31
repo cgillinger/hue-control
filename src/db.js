@@ -103,6 +103,15 @@ db.exec(`
     at INTEGER NOT NULL
   );
 
+  -- Single lamps handed to a user, see tiles.js. light_ids is a JSON list.
+  CREATE TABLE IF NOT EXISTS user_tiles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    light_ids TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
   -- See order.js. ids is a JSON list.
   CREATE TABLE IF NOT EXISTS view_order (
     user_id INTEGER NOT NULL,

@@ -38,6 +38,7 @@ export const api = {
   setRoom: (id, state) => req('PUT', `/hue/rooms/${id}`, state),
   roomLights: (id) => req('GET', `/hue/rooms/${id}/lights`),
   setOrder: (scope, ids) => req('PUT', `/hue/order/${scope}`, { ids }),
+  lights: () => req('GET', '/hue/lights'), // admin
   setLight: (id, state) => req('PUT', `/hue/lights/${id}`, state),
 
   startShow: (id, show, durationMs) => req('POST', `/hue/lights/${id}/show`, { show, durationMs }),
