@@ -196,6 +196,20 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: none; b
 .compact .lamp-more { width: 44px; }
 .app:has(.compact) { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 .app:has(.compact) .version { padding-top: 6px; }
+/* Pages of three lamps, side by side. A wide screen has room for them all. */
+.page-dots { display: none; }
+@media (max-width: 700px) {
+  .paged:not(.sorting) { grid-template-columns: none; grid-template-rows: repeat(3, auto); grid-auto-flow: column;
+    grid-auto-columns: 100%; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
+    overscroll-behavior-x: contain; }
+  .paged:not(.sorting)::-webkit-scrollbar { display: none; }
+  .paged:not(.sorting) .lamp { scroll-snap-align: start; scroll-snap-stop: always; }
+  .paged:not(.sorting) ~ .page-dots { display: flex; justify-content: center; position: absolute; left: 50%;
+    transform: translateX(-50%); bottom: env(safe-area-inset-bottom); }
+}
+.page-dot { width: 26px; height: 32px; display: grid; place-items: center; }
+.page-dot::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--text) 28%, transparent); }
+.page-dot[aria-current='true']::after { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
 /* On the side where the handle is not. */
 .dimmer.high .dimmer-text { right: auto; left: 22px; }
 .whole { display: grid; grid-template-columns: auto minmax(0, 220px); align-items: center; justify-content: space-between; gap: 16px; }

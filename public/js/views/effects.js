@@ -305,6 +305,27 @@ function dimmer(label, send) {
   };
 }
 
+// With large sliders, more lamps than fit on a phone's screen are put on pages
+// beside each other (base.css): swipe sideways, or tap a dot. A swipe that starts
+// on a slider dims instead. `turned` is told the page, to come back to it.
+const PER_PAGE = 3;
+function pager(list, turned) {
+  const count = () => Math.ceil(list.children.length / PER_PAGE);
+  const step = () => list.clientWidth + parseFloat(getComputedStyle(list).columnGap);
+  const now = () => Math.round(list.scrollLeft / step());
+  const go = (page, behavior = 'smooth') => list.scrollTo({ left: page * step(), behavior });
+  const buttons = Array.from({ length: count() }, (_, i) => el('button', {
+    class: 'page-dot', 'aria-label': `Sida ${i + 1} av ${count()}`, onclick: () => go(i),
+  }));
+  const mark = () => {
+    buttons.forEach((b, i) => b.setAttribute('aria-current', String(i === now())));
+    turned(now());
+  };
+  list.classList.add('paged');
+  list.addEventListener('scroll', mark);
+  return { node: el('nav', { class: 'page-dots', 'aria-label': 'Sidor' }, buttons), go, now, mark };
+}
+
 // --- one lamp in the room: which it is, on or off, and the way to the rest ---
 
 function lampTile(first, { blink, open, changed, switched, dimmers }) {
@@ -518,6 +539,8 @@ export function effectsView(user) {
   const blink = blinker(user);
   let rooms = [];
   let here = {}; // { room, lamp }
+  let pages = null; // the pager on screen, if any
+  let pageAt = 0;
   let paint = null; // puts fresh data into what is on screen
   let turn = 0; // counts requests, so a slow answer never replaces a newer one
 
@@ -535,6 +558,7 @@ export function effectsView(user) {
     here = next;
     blink.onChange(() => {});
     paint = null;
+    pages = null;
     load();
     window.scrollTo(0, 0);
   }
@@ -627,14 +651,21 @@ export function effectsView(user) {
     };
     blink.onChange(() => tiles.forEach((t) => t.paint()));
     whole(lights);
+    const list = lights.length ? sortable(tiles, here.room) : [];
+    pages = user.dimmers && lights.length > PER_PAGE ? pager(list[0], (n) => { pageAt = n; }) : null;
+    // Sorting shows all lamps in one list; the page may have changed after it.
+    if (pages) list[1].addEventListener('click', () => pages?.mark());
     root.replaceChildren(...[
       !only() && backButton('Alla rum'),
       !(user.dimmers && only()) && el('h1', { text: roomName() }),
       !own() && lights.length > 1 && el('div', { class: 'whole' }, [el('span', { text: 'Hela rummet' }), all.node]),
       ...(lights.length
-        ? sortable(tiles, here.room)
+        ? list
         : [el('div', { class: 'card dim', text: own() ? 'Inga lampor här just nu.' : 'Inga styrbara lampor i rummet.' })]),
+      pages?.node,
     ].filter(Boolean));
+    pages?.go(pageAt, 'instant');
+    pages?.mark();
     paint = (fresh) => {
       // Their lamps were changed by an admin: draw the view again.
       if (own() && (fresh.length !== tiles.size || fresh.some((l) => tiles.get(l.id)?.light.name !== l.name))) return drawRoom(fresh);
@@ -657,17 +688,34 @@ export function effectsView(user) {
   }
 
   // Listeners and the timer live as long as the view is on the page.
-  const alive = (fn) => () => (root.isConnected ? fn() : stop());
+  const alive = (fn) => (e) => (root.isConnected ? fn(e) : stop());
   const onBack = alive(() => show(history.state?.home || {}));
   const onShown = alive(() => { if (!document.hidden) load(true); });
   const timer = setInterval(alive(() => { if (!document.hidden) load(true); }), REFRESH_MS);
+  // The list of lamps scrolls by itself; this is for a swipe below or above it.
+  let swipe = null;
+  const onTouch = alive((e) => {
+    const outside = pages && e.touches.length === 1 && !e.target.closest('.lamps');
+    swipe = outside ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  });
+  const onTouchEnd = alive((e) => {
+    if (!swipe || !pages) return;
+    const dx = e.changedTouches[0].clientX - swipe.x;
+    const dy = e.changedTouches[0].clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > 2 * Math.abs(dy)) pages.go(pages.now() + (dx < 0 ? 1 : -1));
+  });
   function stop() {
     clearInterval(timer);
+    document.removeEventListener('touchstart', onTouch);
+    document.removeEventListener('touchend', onTouchEnd);
     removeEventListener('popstate', onBack);
     document.removeEventListener('visibilitychange', onShown);
   }
   addEventListener('popstate', onBack);
   document.addEventListener('visibilitychange', onShown);
+  document.addEventListener('touchstart', onTouch, { passive: true });
+  document.addEventListener('touchend', onTouchEnd);
 
   history.replaceState({ ...history.state, home: {} }, '');
   // Once the view is in the page: `alive` depends on it.
