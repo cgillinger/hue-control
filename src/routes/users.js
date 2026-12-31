@@ -3,11 +3,13 @@ const db = require('../db');
 const { authenticate, requireAdmin } = require('../middleware/auth');
 const coexistence = require('../coexistence');
 const { wrap } = require('../async');
+const tiles = require('../tiles');
 
 const router = express.Router();
 
 const PIN_RE = /^\d{4,8}$/;
 const ROLES = new Set(['admin', 'child']);
+const TILES_HELP = 'Varje egen lampa måste ha ett namn och minst en vald lampa';
 
 // All user management is admin-only.
 router.use(authenticate, requireAdmin);
@@ -22,7 +24,7 @@ function userJson(u) {
     .prepare('SELECT hue_room_id FROM user_rooms WHERE user_id = ?')
     .all(u.id)
     .map((r) => r.hue_room_id);
-  return { id: u.id, name: u.name, role: u.role, createdAt: u.created_at, rooms };
+  return { id: u.id, name: u.name, role: u.role, createdAt: u.created_at, rooms, tiles: tiles.list(u.id) };
 }
 
 // Replace a user's full room assignment list in one transaction.
@@ -49,10 +51,14 @@ router.post('/', (req, res) => {
   if (db.prepare('SELECT 1 FROM users WHERE name = ?').get(String(name).trim())) {
     return res.status(409).json({ error: 'Namnet är upptaget' });
   }
+  if (req.body.tiles !== undefined && !tiles.valid(req.body.tiles)) {
+    return res.status(400).json({ error: TILES_HELP });
+  }
   const info = db
     .prepare('INSERT INTO users (name, pin, role) VALUES (?, ?, ?)')
     .run(String(name).trim(), pin, role);
   if (Array.isArray(req.body.rooms)) setRooms(info.lastInsertRowid, req.body.rooms);
+  if (req.body.tiles) tiles.save(info.lastInsertRowid, req.body.tiles);
   res.status(201).json(userJson(getUser(info.lastInsertRowid)));
 });
 
@@ -75,9 +81,13 @@ router.put('/:id', (req, res) => {
   if (u.role === 'admin' && role !== 'admin' && adminCount(u.id) === 0) {
     return res.status(409).json({ error: 'Kan inte ta bort den sista administratören' });
   }
+  if (req.body.tiles !== undefined && !tiles.valid(req.body.tiles)) {
+    return res.status(400).json({ error: TILES_HELP });
+  }
   const pin = req.body.pin !== undefined ? req.body.pin : u.pin;
   db.prepare('UPDATE users SET name = ?, pin = ?, role = ? WHERE id = ?').run(name, pin, role, u.id);
   if (Array.isArray(req.body.rooms)) setRooms(u.id, req.body.rooms);
+  if (req.body.tiles) tiles.save(u.id, req.body.tiles);
   res.json(userJson(getUser(u.id)));
 });
 

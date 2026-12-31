@@ -499,6 +499,8 @@ export function effectsView(user) {
     return undefined;
   }
 
+  // The user's own lamps, which are no room: there is no whole to switch.
+  const own = () => here.room === 'own';
   const roomName = () => rooms.find((r) => r.id === here.room)?.name || 'Rummet';
 
   function drawRoom(lights) {
@@ -531,14 +533,17 @@ export function effectsView(user) {
     root.replaceChildren(...[
       !only() && backButton('Alla rum'),
       el('h1', { text: roomName() }),
-      lights.length > 1 && el('div', { class: 'whole' }, [el('span', { text: 'Hela rummet' }), all.node]),
+      !own() && lights.length > 1 && el('div', { class: 'whole' }, [el('span', { text: 'Hela rummet' }), all.node]),
       ...(lights.length
         ? sortable(tiles, here.room)
-        : [el('div', { class: 'card dim', text: 'Inga styrbara lampor i rummet.' })]),
+        : [el('div', { class: 'card dim', text: own() ? 'Inga lampor här just nu.' : 'Inga styrbara lampor i rummet.' })]),
     ].filter(Boolean));
     paint = (fresh) => {
+      // Their lamps were changed by an admin: draw the view again.
+      if (own() && (fresh.length !== tiles.size || fresh.some((l) => tiles.get(l.id)?.light.name !== l.name))) return drawRoom(fresh);
       fresh.forEach((l) => tiles.get(l.id)?.update(l));
       whole(fresh);
+      return undefined;
     };
   }
 

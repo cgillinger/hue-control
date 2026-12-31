@@ -14,8 +14,9 @@ wake-ups, and a playful, themeable effects PWA on top of the Hue bridge.
   link-button pairing, and automatic recovery if the bridge changes IP (matched
   on the stable bridge id).
 - **Per-user access** — name + PIN sign-in, managed in **Rum & konton**. An
-  account of the type *Eget rum* only sees and controls the rooms assigned to it,
-  so nobody can change a sibling's lights or wake-up. With one room the app opens
+  account of the type *Egna rum och lampor* only sees and controls the rooms assigned to it,
+  so nobody can change a sibling's lights or wake-up. It can also be given single
+  lamps from any room, and several bulbs can be shown to it as one lamp. With one room the app opens
   straight onto it. Such an account stays signed in (400 days, renewed while the
   app is used); admin sessions last 7 days.
 - **Scheduled wake-ups** — a slow sunrise fade-in at a chosen time/days, run by
