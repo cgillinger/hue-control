@@ -43,11 +43,12 @@ function userForm(rooms, lights, existing, onDone) {
   ]);
   const rl = roomChecklist(rooms, existing?.rooms);
   const tiles = tileEditor(lights, existing?.tiles);
+  const dimmers = el('input', { type: 'checkbox', checked: !!existing?.dimmers });
   const save = el('button', { class: 'btn btn-primary', text: existing ? 'Spara' : 'Skapa' });
   const cancel = el('button', { class: 'btn btn-ghost', text: 'Avbryt' });
 
   async function submit() {
-    const body = { name: name.value.trim(), role: role.value, rooms: rl.get(), tiles: tiles.get() };
+    const body = { name: name.value.trim(), role: role.value, rooms: rl.get(), tiles: tiles.get(), dimmers: dimmers.checked };
     if (!body.name) return toast('Namn krävs', true);
     if (pin.value) body.pin = pin.value;
     if (!existing && !body.pin) return toast('PIN krävs', true);
@@ -69,6 +70,7 @@ function userForm(rooms, lights, existing, onDone) {
     el('div', { class: 'field' }, [el('label', { text: 'PIN' }), pin]),
     el('div', { class: 'field' }, [el('label', { text: 'Rum hen får styra' }), rl.wrap]),
     el('div', { class: 'field' }, [el('label', { text: 'Enskilda lampor hen får styra' }), tiles.wrap]),
+    el('div', { class: 'field' }, [el('label', { text: 'Utseende' }), el('label', { class: 'check' }, [dimmers, el('span', { text: 'Stort dimreglage på varje lampa' })])]),
     el('div', { class: 'row', style: 'gap:10px' }, [cancel, save]),
   ]);
 }

@@ -15,7 +15,7 @@ function authenticate(req, res, next) {
   } catch {
     return res.status(401).json({ error: 'Ogiltig session' });
   }
-  const user = db.prepare('SELECT id, name, role FROM users WHERE id = ?').get(claims.id);
+  const user = db.prepare('SELECT id, name, role, dimmers FROM users WHERE id = ?').get(claims.id);
   if (!user) {
     return res.status(401).json({ error: 'Ogiltig session' });
   }

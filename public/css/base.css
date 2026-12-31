@@ -175,6 +175,29 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: none; b
   touch-action: manipulation; }
 .power-btn[aria-pressed='true'] { background: var(--surface-hi); color: var(--text); box-shadow: inset 0 0 0 2px var(--text-dim); }
 .power-btn[data-on='true'][aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+/* The large slider: the filled part is the brightness, muted while the lamp is off. */
+.dimmer { position: relative; height: clamp(64px, 11dvh, 96px); margin-top: 8px; border-radius: var(--r-sm); overflow: hidden;
+  border: 1px solid var(--line); cursor: pointer; touch-action: pan-y; -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none; --fill: color-mix(in srgb, var(--text-dim) 35%, var(--bg));
+  background: linear-gradient(90deg, var(--fill) var(--level), var(--bg) var(--level)); }
+.lamp.lit .dimmer { --fill: var(--accent); }
+.dimmer::after { content: ''; position: absolute; top: 16px; bottom: 16px; width: 6px; border-radius: 3px;
+  left: clamp(6px, calc(var(--level) - 14px), calc(100% - 14px)); background: var(--text); box-shadow: 0 0 0 2px #0006; }
+.dimmer input { position: absolute; inset: 0; height: 100%; opacity: 0; pointer-events: none; }
+.dimmer:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dimmer-text { position: absolute; right: 22px; top: 50%; transform: translateY(-50%); padding: 3px 10px; border-radius: 999px;
+  background: var(--surface); color: var(--text); font-weight: 600; pointer-events: none; }
+/* Three lamps fit on an iPhone 15 in Safari (393 x 659) without scrolling. */
+.compact { gap: 10px; }
+.compact .lamps { gap: 10px; }
+.compact .lamp { padding: 4px 12px 12px; }
+.compact .lamp-head .power { flex: none; grid-template-columns: 52px 52px; padding: 3px; }
+.compact .lamp-head .power-btn { min-height: 44px; }
+.compact .lamp-more { width: 44px; }
+.app:has(.compact) { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.app:has(.compact) .version { padding-top: 6px; }
+/* On the side where the handle is not. */
+.dimmer.high .dimmer-text { right: auto; left: 22px; }
 .whole { display: grid; grid-template-columns: auto minmax(0, 220px); align-items: center; justify-content: space-between; gap: 16px; }
 
 /* putting the tiles in order */
@@ -184,7 +207,7 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: none; b
 .grip::after { content: ''; position: absolute; left: 0; right: 0; top: 4px; height: 2px; background: var(--text-dim); }
 .sorting .handle { display: grid; }
 .sorting .lamp { padding-bottom: 6px; }
-.sorting .power, .sorting .lamp-more, .sorting .room-name::after { display: none; }
+.sorting .power, .sorting .dimmer, .sorting .lamp-more, .sorting .room-name::after { display: none; }
 .sorting .lamp.dragged { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 12px 28px -8px #000a; }
 .sort-btn { width: auto; align-self: center; min-height: 44px; font-size: 0.9rem; }
 

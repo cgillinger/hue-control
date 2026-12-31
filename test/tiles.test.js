@@ -157,3 +157,12 @@ test('order and ids survive an edit; other edits leave the tiles alone; bad tile
     assert.equal((await call(admin, 'PUT', `/users/${id}`, { tiles })).status, 400);
   }
 });
+
+test('large sliders are off until an admin turns them on, and survive other changes', async () => {
+  const dimmers = async () => (await call(admin, 'GET', '/users')).json.find((u) => u.id === id).dimmers;
+  assert.equal(await dimmers(), false);
+  assert.equal((await call(admin, 'PUT', `/users/${id}`, { dimmers: 'ja' })).status, 400);
+  assert.equal((await call(admin, 'PUT', `/users/${id}`, { dimmers: true })).json.dimmers, true);
+  await call(admin, 'PUT', `/users/${id}`, { name: 'Gäst' });
+  assert.equal(await dimmers(), true);
+});

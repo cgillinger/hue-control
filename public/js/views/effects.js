@@ -223,22 +223,118 @@ function sortable(tiles, scope) { // tiles: Map(id -> { node })
   return [list, toggle];
 }
 
+// A large brightness slider for a lamp's tile. A tap or a sideways drag anywhere
+// on it counts, while an up or down swipe that starts on it scrolls the page.
+// `send(value)` does the work; it is called while dragging, one at a time.
+const DIM_GAP_MS = 250;
+const DIM_HOLD_MS = 3000; // a refresh may be older than the last command
+function dimmer(label, send) {
+  const input = el('input', { type: 'range', min: '1', max: '100', 'aria-label': `Ljusstyrka, ${label}` });
+  const text = el('span', { class: 'dimmer-text', 'aria-hidden': 'true' });
+  const node = el('div', { class: 'dimmer' }, [input, text]);
+  let known = 1; // from the bridge, or the last value it took
+  let wanted = null;
+  let working = null;
+  let start = null; // { x, y, dragging }
+  let quietUntil = 0;
+
+  function draw(value) {
+    input.value = String(Math.round(value));
+    text.textContent = `${input.value} %`;
+    input.setAttribute('aria-valuetext', text.textContent);
+    node.style.setProperty('--level', `${input.value}%`);
+    node.classList.toggle('high', value > 50);
+  }
+  async function work() {
+    while (wanted !== null) {
+      const value = wanted;
+      wanted = null;
+      try {
+        await send(value);
+        known = value;
+      } catch (err) {
+        toast(err.message, true);
+        if (wanted === null && !start?.dragging) draw(known);
+      }
+      quietUntil = Date.now() + DIM_HOLD_MS;
+      await new Promise((r) => setTimeout(r, DIM_GAP_MS));
+    }
+    working = null;
+  }
+  function choose(value) {
+    draw(value);
+    wanted = Number(input.value);
+    working ||= work();
+  }
+  const at = (e) => {
+    const box = node.getBoundingClientRect();
+    return Math.min(100, Math.max(1, ((e.clientX - box.left) / box.width) * 100));
+  };
+
+  input.addEventListener('input', () => choose(Number(input.value))); // arrow keys
+  node.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button) return;
+    start = { x: e.clientX, y: e.clientY, dragging: false };
+    node.setPointerCapture(e.pointerId);
+  });
+  node.addEventListener('pointermove', (e) => {
+    if (!start || !e.isPrimary) return;
+    const dx = Math.abs(e.clientX - start.x);
+    if (dx > 6 && dx > Math.abs(e.clientY - start.y)) start.dragging = true;
+    if (start.dragging) choose(at(e));
+  });
+  node.addEventListener('pointerup', (e) => {
+    if (!start || !e.isPrimary) return;
+    start = null;
+    choose(at(e));
+  });
+  node.addEventListener('pointercancel', () => { start = null; });
+
+  return {
+    node,
+    set(value) {
+      if (start || working || Date.now() < quietUntil) return;
+      known = value;
+      draw(value);
+    },
+    // Before the lamp is switched: a waiting value would light it again.
+    async settle() {
+      wanted = null;
+      await working;
+    },
+  };
+}
+
 // --- one lamp in the room: which it is, on or off, and the way to the rest ---
 
-function lampTile(first, { blink, open, changed, switched }) {
+function lampTile(first, { blink, open, changed, switched, dimmers }) {
   let light = first;
   const name = el('button', { class: 'lamp-name', onclick: () => blink.tap(light) }, [
     el('span', { class: 'lamp-label', text: first.name || 'Lampa' }), el('span', { class: 'lamp-status' })]);
   const power = powerButtons(first.name || 'Lampa', async (on) => {
+    if (dim) await dim.settle();
     await api.setLight(light.id, { on });
-    switched(on);
+    switched({ on });
+    warnIfLost();
+    changed();
+  });
+  const warnIfLost = () => {
     if (light.reachable === false) toast('Lampan nås inte, så den kanske inte reagerar', true);
+  };
+  const dim = dimmers && typeof first.brightness === 'number' && dimmer(first.name || 'Lampa', async (brightness) => {
+    await api.setLight(light.id, { on: true, brightness });
+    switched({ on: true, brightness });
+    warnIfLost();
     changed();
   });
   const more = hasMore(first) && el('button', {
     class: 'lamp-more', 'aria-label': `Ljus och effekter för ${first.name || 'lampan'}`, onclick: () => open(light.id),
   }, el('span', { class: 'wheel' + (first.hasColor ? ' wheel-colour' : ''), 'aria-hidden': 'true' }));
-  const node = el('section', { class: 'lamp' }, [el('div', { class: 'lamp-head' }, [name, more]), power.node]);
+  // With the slider, the buttons go beside the name: a few lamps then fit on a
+  // phone's screen without scrolling.
+  const node = el('section', { class: 'lamp' }, dim
+    ? [el('div', { class: 'lamp-head' }, [name, power.node, more]), dim.node]
+    : [el('div', { class: 'lamp-head' }, [name, more]), power.node]);
 
   function update(next) {
     light = next;
@@ -248,12 +344,13 @@ function lampTile(first, { blink, open, changed, switched }) {
     // The bridge only knows the last state of a lamp it has lost: mark neither.
     // While it blinks the lamp goes on and off by itself; leave the buttons be.
     if (blink.id() !== light.id) power.set(lost ? null : !!next.on);
+    if (dim && typeof next.brightness === 'number') dim.set(next.brightness);
     paint();
   }
   function paint() {
     const blinking = blink.id() === light.id;
     node.classList.toggle('blinking', blinking);
-    const text = blinking ? 'Blinkar' : statusText(light);
+    const text = blinking ? 'Blinkar' : dim && light.reachable === false ? 'Nås inte' : statusText(light);
     name.lastChild.textContent = text;
     name.lastChild.hidden = !text;
     name.setAttribute('aria-label', `${light.name || 'Lampa'}${text ? `, ${text}` : ''}. ${blinking ? 'Sluta blinka' : 'Blinka lampan'}`);
@@ -417,7 +514,7 @@ function lampPage(light, roomName, { blink, changed }) {
 // The place shown is kept in the browser history, so that the phone's own back
 // gesture works: { room, lamp }.
 export function effectsView(user) {
-  const root = el('div', { class: 'home' });
+  const root = el('div', { class: user.dimmers ? 'home compact' : 'home' });
   const blink = blinker(user);
   let rooms = [];
   let here = {}; // { room, lamp }
@@ -512,10 +609,10 @@ export function effectsView(user) {
     const tiles = new Map(lights.map((l) => {
       const entry = { light: l };
       const tile = lampTile(l, {
-        blink, changed,
+        blink, changed, dimmers: user.dimmers,
         open: (id) => go({ ...here, lamp: id }),
-        switched: (on) => {
-          entry.update({ ...entry.light, on, show: null });
+        switched: (state) => {
+          entry.update({ ...entry.light, ...state, show: null });
           whole([...tiles.values()].map((t) => t.light));
         },
       });
@@ -532,7 +629,7 @@ export function effectsView(user) {
     whole(lights);
     root.replaceChildren(...[
       !only() && backButton('Alla rum'),
-      el('h1', { text: roomName() }),
+      !(user.dimmers && only()) && el('h1', { text: roomName() }),
       !own() && lights.length > 1 && el('div', { class: 'whole' }, [el('span', { text: 'Hela rummet' }), all.node]),
       ...(lights.length
         ? sortable(tiles, here.room)
