@@ -41,7 +41,8 @@ wake-ups, and a playful, themeable effects PWA on top of the Hue bridge.
 - **Home view** — one tile per lamp with *Av* and *På* side by side, the current
   one marked. Tap a lamp's name to blink it; the ring opens its own page with
   brightness, colour and effects. An account can be given a large brightness
-  slider on every lamp (*Stort dimreglage* in **Rum & konton**); on a phone its
+  slider on every lamp (*Stort dimreglage* in **Rum & konton**; two quick taps
+  give full brightness); on a phone its
   lamps come three to a page, and more pages are a swipe away. *Ändra ordning* lets every user put their rooms
   and lamps in their own order.
 - **Updates itself** — the server works out a build id from the frontend's files

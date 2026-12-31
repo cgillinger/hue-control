@@ -207,9 +207,14 @@ router.get('/rooms/:id/lights', authenticate, wrap(async (req, res) => {
   }
 }));
 
+// Those of the lamps that are still on the bridge. The answer is kept for a
+// while: a slider being dragged asks for the same lamps several times a second.
+const KNOWN_MS = 60 * 1000;
+let known = { at: -Infinity, ids: new Set() };
 async function existing(ids) {
-  const known = new Set((await bridge.getLights()).map((l) => l.id));
-  return [...new Set(ids)].filter((id) => known.has(id));
+  const fresh = () => performance.now() - known.at < KNOWN_MS && ids.every((id) => known.ids.has(id));
+  if (!fresh()) known = { ids: new Set((await bridge.getLights()).map((l) => l.id)), at: performance.now() };
+  return [...new Set(ids)].filter((id) => known.ids.has(id));
 }
 
 // The lamps a request is about: the one named, or all in one of the user's own
